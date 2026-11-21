@@ -1,8 +1,51 @@
-
+# ── Godot 캐시 / 에디터 생성 파일 ─────────────────────────
 .godot/
-Godot_v4.7.2-stable_mono_win64/
+.import/
+.mono/
 *.tmp
+# 내보내기 자격 증명(서명 키 비밀번호 등)이 담길 수 있음
+export_credentials.cfg
+# 주의: *.import 파일(예: game/assets/fonts/*.ttf.import)은 추적 대상이므로 무시하지 않습니다.
+
+# ── Godot 엔진 실행 파일 (저장소에 넣지 않음) ─────────────
+Godot_v*/
+Godot_v*.exe
+Godot_v*.zip
+
+# ── Windows 실행 파일과 빌드 결과물 ───────────────────────
+# export_presets.cfg 의 출력 경로(../build/windows/)가 game/ 기준으로 저장소 루트 build/ 가 됨
+/build/
+*.exe
+*.pck
+*.pdb
+
+# ── 버전별 Windows 배포 폴더 / 압축본 ─────────────────────
+/ProtectTheBaby_v*_Windows/
+/ProtectTheBaby_*Windows*.zip
+
+# ── API 키 / 비밀정보가 담길 수 있는 설정 파일 ────────────
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.keystore
+!debug.keystore
+secrets.*
+credentials*.json
+.claude/settings.local.json
+
+# ── 로그 / 테스트 산출물 ───────────────────────────────────
 *.log
-  
-# Windows game builds
-/ProtectTheBaby_v0.1.0_Windows/
+test-logs/
+
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.pyc
+
+# ── OS ────────────────────────────────────────────────────
+Thumbs.db
+desktop.ini
+.DS_Store

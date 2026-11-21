@@ -1,0 +1,54 @@
+# CLAUDE.md — 개발 규칙
+
+이 파일은 개발 방식과 문서 위치만 다룹니다. **게임 규칙·수치는 여기에 쓰지 않습니다.** 기준 문서를 참조하세요.
+
+## 문서 참조 (단일 기준)
+
+| 문서 | 역할 |
+| --- | --- |
+| `docs/GDD.md` | 게임 설계·규칙·수치의 **단일 기준 문서** (예전 `GAME_DESIGN.md`) |
+| `QA_RULES.md` | 확정된 핵심 게임 규칙과 AI 게임 디렉터 평가 기준 (`tools/qa_review.py` 가 읽음) |
+| `CHANGELOG.md` | 버전별 변경 기록 (이 파일 하나만 유지) |
+| `game/README.md` | 단계별 개발 기록 (과거 이력) |
+
+- 기획 내용(`docs/GDD.md`, `QA_RULES.md`의 규칙)은 GPT 게임 디렉터 검토 없이 변경하지 않습니다. 변경이 필요하면 제안으로 보고합니다.
+- 실제 코드가 동작의 진실 원천이며, 문서와 코드가 다르면 임의로 맞추지 말고 차이를 보고합니다.
+
+## 저장소 구조
+
+| 경로 | 내용 |
+| --- | --- |
+| `game/` | Godot 4.7.2 프로젝트 (`game/project.godot`). 경로는 버전과 무관하게 고정 |
+| `game/tests/` | 자동 테스트 `test_step01~15.gd`, 플레이 봇 `bot_playthrough.gd` |
+| `tools/run_godot_tests.sh` | CI용 테스트 실행기 (PASS/FAIL·SCRIPT ERROR·시간 초과 판정) |
+| `tools/qa_review.py` | AI 게임 디렉터 평가 스크립트 |
+| `.github/workflows/godot-qa.yml` | 기본 QA: PR·main push·수동 실행 |
+| `.github/workflows/game-ai-review.yml` | AI 평가: 수동 실행·`v*` 태그만. 기본 QA와 분리 |
+
+## 버전 관리
+
+- 버전은 폴더 이름이 아니라 **Git 태그**(`v0.1.0`, `v0.2.0` …)로 관리합니다.
+- 배포 빌드(`build/`, `ProtectTheBaby_v*_Windows/`, `*.exe`, `*.pck`)는 커밋하지 않습니다.
+
+## Git 작업 원칙
+
+- `main` 에 직접 커밋하지 않습니다. 작업 브랜치(`feat/…`, `fix/…`, `chore/…`)에서만 수정합니다.
+- 로컬 커밋까지만 진행합니다. **Push와 PR 생성은 사용자가 GitHub Desktop에서** 수행합니다.
+- 사용자 승인 없이 원격 저장소에 변경사항을 올리지 않습니다.
+- 정상 검증(Godot QA 통과)이 끝나기 전에는 `main` 에 반영하지 않습니다.
+- API 키·토큰·`.env` 등 비밀정보는 커밋하지 않습니다. 비밀은 GitHub Secrets(`OPENAI_API_KEY`)로만 사용합니다.
+
+## 테스트
+
+- 로컬 (Godot 4.7.2 콘솔 실행 파일 필요), 저장소 루트에서:
+  - 전체: `bash tools/run_godot_tests.sh <godot 실행 파일> game`
+  - 개별: `<godot> --headless --path game -s res://tests/test_step01.gd`
+  - 봇: `<godot> --headless --fixed-fps 60 --path game -s res://tests/bot_playthrough.gd` (환경 변수 `SEED` 로 시드 고정)
+- 처음 실행 전 한 번: `<godot> --headless --path game --editor --import --quit`
+- 기존 테스트는 FAIL이 있어도 종료 코드 0이므로, 결과는 반드시 출력의 `PASS`/`FAIL` 줄로 판단합니다.
+- 테스트를 실행하지 못했으면 통과했다고 보고하지 않습니다. "미검증"으로 표시합니다.
+
+## 작업 범위
+
+- 요청된 작업만 수행합니다. 게임 기능·콘텐츠 추가는 별도 요청이 있을 때만 합니다.
+- 파일 이동 시 Godot 리소스 경로(`res://`, `uid://`)가 깨지지 않도록 `.uid`·`.import` 파일을 함께 옮깁니다.

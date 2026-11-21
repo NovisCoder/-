@@ -1,22 +1,46 @@
 name: Godot project QA
 
+# 기본 품질 게이트. AI 게임 디렉터 평가(game-ai-review.yml)와 완전히 분리되어 있어
+# AI 평가가 실패해도 이 워크플로에는 영향이 없습니다.
 on:
+  pull_request:
+    paths:
+      - 'game/**'
+      - 'tools/run_godot_tests.sh'
+      - '.github/workflows/godot-qa.yml'
   push:
     branches: [main]
     paths:
-      - 'protect_the_baby_step12/protect_the_baby/**'
+      - 'game/**'
+      - 'tools/run_godot_tests.sh'
       - '.github/workflows/godot-qa.yml'
   workflow_dispatch:
+    inputs:
+      run_bot:
+        description: '자동 플레이 봇도 실행 (측정용, 실패해도 QA 결과에 영향 없음)'
+        type: boolean
+        default: false
+      bot_seed:
+        description: '봇 난수 시드 (비우면 무작위)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
+concurrency:
+  group: godot-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_DIR: game
+  GODOT_VERSION: '4.7.2'
+
 jobs:
   godot-validate:
+    name: Import, validate and run tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      PROJECT_DIR: protect_the_baby_step12/protect_the_baby
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,15 +48,77 @@ jobs:
       - name: Install matching Godot version
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: '4.7.2'
+          version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: false
 
       - name: Show Godot version
         run: godot --version
 
+      - name: Check project path
+        run: test -f "$PROJECT_DIR/project.godot"
+
       - name: Import Godot resources
         run: godot --headless --path "$PROJECT_DIR" --editor --import --quit
 
       - name: Validate Godot scripts and scenes
-        run: godot --headless --path "$PROJECT_DIR" --editor --quit --verbose
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path "$PROJECT_DIR" --editor --quit --verbose 2>&1 | tee validate.log
+          if grep -Eiq 'SCRIPT ERROR|Parse Error|Failed to load script' validate.log; then
+            echo "::error::스크립트 파싱/로드 오류가 발견되었습니다"
+            grep -Ei 'SCRIPT ERROR|Parse Error|Failed to load script' validate.log | head -n 40
+            exit 1
+          fi
+
+      - name: Run automated tests (tests/test_step*.gd)
+        shell: bash
+        env:
+          PER_TEST_TIMEOUT: '300'
+          LOG_DIR: test-logs
+        run: bash tools/run_godot_tests.sh godot "$PROJECT_DIR"
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-test-logs
+          path: |
+            test-logs/
+            validate.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  bot-playthrough:
+    name: Bot playthrough (measurement only)
+    if: github.event_name == 'workflow_dispatch' && inputs.run_bot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install matching Godot version
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import Godot resources
+        run: godot --headless --path "$PROJECT_DIR" --editor --import --quit
+
+      - name: Run bot
+        shell: bash
+        env:
+          SEED: ${{ inputs.bot_seed }}
+        run: |
+          timeout 1500 godot --headless --fixed-fps 60 --path "$PROJECT_DIR" -s res://tests/bot_playthrough.gd 2>&1 | tee bot.log
+          {
+            echo "## 자동 플레이 봇 결과 (측정용)"
+            echo '```'
+            grep -E '^RUN|유산:|아기 HP' bot.log || echo "RUN 결과 줄 없음 — 로그 확인"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
