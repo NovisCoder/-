@@ -24,6 +24,14 @@ on:
         description: '봇 시드 목록 (쉼표 구분 정수, 최대 20개)'
         type: string
         default: '1,2,3,4,5,6,7,8,9,10'
+      run_repro:
+        description: '시드 재현성 검사 (같은 시드 2회 실행 후 비교, 기본 QA 결과에는 영향 없음)'
+        type: boolean
+        default: false
+      repro_seeds:
+        description: '재현성 검사 시드 목록 (쉼표 구분 정수, 최대 10개)'
+        type: string
+        default: '1,2,3'
 
 permissions:
   contents: read
@@ -35,6 +43,9 @@ concurrency:
 env:
   PROJECT_DIR: game
   GODOT_VERSION: '4.7.2'
+  # 봇 실행 FPS. --fixed-fps 인자와 봇 JSON 의 fixed_fps 기록에 같은 값을 씀.
+  # 실제 적용 여부는 봇이 측정한 process_delta_fixed 로 따로 검증 (--require-fixed-delta)
+  BOT_FIXED_FPS: '60'
 
 jobs:
   godot-validate:
@@ -95,33 +106,45 @@ jobs:
   # 작업 자체는 실패(빨간 X)로 표시됩니다.
   bot-plan:
     name: Bot playtest — plan seeds
-    if: github.event_name == 'workflow_dispatch' && inputs.run_bot
+    if: github.event_name == 'workflow_dispatch' && (inputs.run_bot || inputs.run_repro)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
     outputs:
       seeds: ${{ steps.parse.outputs.seeds }}
       count: ${{ steps.parse.outputs.count }}
+      repro_seeds: ${{ steps.parse.outputs.repro_seeds }}
+      repro_count: ${{ steps.parse.outputs.repro_count }}
     steps:
-      - name: Parse seed list
+      - name: Parse seed lists
         id: parse
         shell: bash
         env:
+          RUN_BOT: ${{ inputs.run_bot }}
+          RUN_REPRO: ${{ inputs.run_repro }}
           SEEDS_INPUT: ${{ inputs.bot_seeds }}
+          REPRO_INPUT: ${{ inputs.repro_seeds }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, sys
-          raw = os.environ.get("SEEDS_INPUT", "")
-          items = [s.strip() for s in raw.split(",") if s.strip()]
-          try:
-              seeds = [int(s) for s in items]
-          except ValueError:
-              sys.exit("bot_seeds 는 쉼표로 구분한 정수여야 합니다: %r" % raw)
-          seeds = list(dict.fromkeys(seeds))
-          if not 1 <= len(seeds) <= 20:
-              sys.exit("시드는 1~20개여야 합니다 (현재 %d개)" % len(seeds))
-          print("seeds=" + json.dumps(seeds))
-          print("count=%d" % len(seeds))
+          def parse(name, raw, limit):
+              items = [s.strip() for s in raw.split(",") if s.strip()]
+              try:
+                  seeds = [int(s) for s in items]
+              except ValueError:
+                  sys.exit("%s 는 쉼표로 구분한 정수여야 합니다: %r" % (name, raw))
+              seeds = list(dict.fromkeys(seeds))
+              if not 1 <= len(seeds) <= limit:
+                  sys.exit("%s: 시드는 1~%d개여야 합니다 (현재 %d개)" % (name, limit, len(seeds)))
+              return seeds
+          if os.environ.get("RUN_BOT") == "true":
+              seeds = parse("bot_seeds", os.environ.get("SEEDS_INPUT", ""), 20)
+              print("seeds=" + json.dumps(seeds))
+              print("count=%d" % len(seeds))
+          if os.environ.get("RUN_REPRO") == "true":
+              seeds = parse("repro_seeds", os.environ.get("REPRO_INPUT", ""), 10)
+              print("repro_seeds=" + json.dumps(seeds))
+              print("repro_count=%d" % len(seeds))
           PY
 
   bot-run:
@@ -162,7 +185,7 @@ jobs:
         run: |
           mkdir -p "$(dirname "$BOT_OUT")"
           set +e
-          timeout --kill-after=10 1200 godot --headless --fixed-fps 60 --path "$PROJECT_DIR" \
+          timeout --kill-after=10 1200 godot --headless --fixed-fps "$BOT_FIXED_FPS" --path "$PROJECT_DIR" \
             -s res://tests/bot_playthrough.gd > "$BOT_LOG" 2>&1
           code=$?
           set -e
@@ -175,7 +198,8 @@ jobs:
         shell: bash
         run: |
           python3 tools/bot_metrics.py finalize --json "$BOT_OUT" --log "$BOT_LOG" \
-            --exit-code "${{ steps.run.outputs.exit_code || 1 }}" --seed "$SEED" --run-id "$BOT_RUN_ID"
+            --exit-code "${{ steps.run.outputs.exit_code || 1 }}" --seed "$SEED" --run-id "$BOT_RUN_ID" \
+            --require-fixed-delta
 
       - name: Upload run result
         if: always()
@@ -225,3 +249,100 @@ jobs:
             bot-summary.json
           if-no-files-found: warn
           retention-days: 30
+
+  # ── 시드 재현성 검사 (수동 실행 + run_repro 체크 시에만) ─────────────
+  # 같은 러너에서 같은 시드로 봇을 2회 실행해 주요 결과를 비교합니다.
+  # 불일치하면 다른 필드를 요약에 표시하고 작업을 실패로 표시합니다 (기본 QA 결과는 그대로).
+  repro-run:
+    name: Reproducibility — seed ${{ matrix.seed }}
+    needs: bot-plan
+    if: github.event_name == 'workflow_dispatch' && inputs.run_repro && needs.bot-plan.outputs.repro_count != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        seed: ${{ fromJSON(needs.bot-plan.outputs.repro_seeds) }}
+    env:
+      SEED: ${{ matrix.seed }}
+      OUT_DIR: ${{ github.workspace }}/repro-results
+      GIT_COMMIT: ${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install matching Godot version
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import Godot resources
+        run: godot --headless --path "$PROJECT_DIR" --editor --import --quit
+
+      - name: Run bot twice with the same seed
+        shell: bash
+        run: |
+          mkdir -p "$OUT_DIR"
+          for run in a b; do
+            json="$OUT_DIR/seed-$SEED-$run.json"
+            log="$OUT_DIR/seed-$SEED-$run.log"
+            set +e
+            BOT_OUT="$json" BOT_RUN_ID="${{ github.run_id }}-repro-$SEED-$run" \
+              timeout --kill-after=10 1200 godot --headless --fixed-fps "$BOT_FIXED_FPS" --path "$PROJECT_DIR" \
+              -s res://tests/bot_playthrough.gd > "$log" 2>&1
+            code=$?
+            set -e
+            echo "run $run: godot exit code $code"
+            grep -E '^RUN|BOT_' "$log" || echo "(RUN/BOT 줄 없음)"
+            python3 tools/bot_metrics.py finalize --json "$json" --log "$log" --exit-code "$code" \
+              --seed "$SEED" --run-id "repro-$SEED-$run" --require-fixed-delta || true
+          done
+
+      - name: Compare the two runs
+        shell: bash
+        run: |
+          python3 tools/bot_metrics.py compare --seed "$SEED" \
+            --a "$OUT_DIR/seed-$SEED-a.json" --b "$OUT_DIR/seed-$SEED-b.json" \
+            --out "$OUT_DIR/repro-seed-$SEED.json"
+
+      - name: Upload reproducibility result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repro-seed-${{ matrix.seed }}
+          path: repro-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  repro-summary:
+    name: Reproducibility — summary
+    needs: [bot-plan, repro-run]
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.run_repro && needs.bot-plan.outputs.repro_count != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Self-test comparison tool
+        run: python3 tools/bot_metrics.py selftest
+
+      - name: Download reproducibility results
+        continue-on-error: true  # 결과가 없으면 아래 단계가 "누락"으로 실패 처리
+        uses: actions/download-artifact@v4
+        with:
+          pattern: repro-seed-*
+          path: repro-results
+          merge-multiple: true
+
+      - name: Summarise
+        shell: bash
+        run: |
+          mkdir -p repro-results
+          python3 tools/bot_metrics.py repro-summary --dir repro-results \
+            --expected "${{ needs.bot-plan.outputs.repro_count }}"

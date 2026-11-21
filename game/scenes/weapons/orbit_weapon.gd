@@ -7,8 +7,11 @@ const SPIN_SPEED := 3.2  ## 초당 회전 (라디안)
 
 var _angle: float = 0.0
 var _stars: Array[Area2D] = []
-## 적마다 다음에 맞을 수 있는 시각
+## 적마다 다음에 맞을 수 있는 시각 (아래 _time 기준)
 var _next_hit: Dictionary = {}
+## 이 무기의 게임 시간 (초). 물리 delta 를 누적하므로 슬로모션이면 느리게 흐르고,
+## 일시정지 중에는 멈춥니다. (예전에는 실제 시계를 써서 실행 속도에 따라 재타격 간격이 달라졌음)
+var _time: float = 0.0
 
 
 func _ready() -> void:
@@ -40,12 +43,14 @@ func on_level_changed() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_time += delta
+	_prune_hit_records()
 	var active := character != null and character.can_attack()
 	visible = active
 	if not active:
 		return
 	_angle += SPIN_SPEED * delta
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := _time
 	for i in _stars.size():
 		var star := _stars[i]
 		star.position = Vector2.RIGHT.rotated(_angle + TAU * i / _stars.size()) * power()
@@ -59,3 +64,13 @@ func _physics_process(delta: float) -> void:
 				continue
 			_next_hit[id] = now + HIT_COOLDOWN
 			enemy.take_damage(damage())
+
+
+## 재타격 대기가 끝난 기록을 지웁니다. 끝난 기록은 "기록 없음"과 똑같이 동작하므로 결과는 그대로이고,
+## 이미 사라진 적의 기록이 계속 쌓이지 않습니다.
+func _prune_hit_records() -> void:
+	if _next_hit.is_empty():
+		return
+	for id in _next_hit.keys():
+		if _next_hit[id] <= _time:
+			_next_hit.erase(id)

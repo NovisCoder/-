@@ -9,6 +9,7 @@
 | `docs/GDD.md` | 게임 설계·규칙·수치의 **단일 기준 문서** (예전 `GAME_DESIGN.md`) |
 | `QA_RULES.md` | 확정된 핵심 게임 규칙과 AI 게임 디렉터 평가 기준 (`tools/qa_review.py` 가 읽음) |
 | `CHANGELOG.md` | 버전별 변경 기록 (이 파일 하나만 유지) |
+| `docs/BOT_METRICS.md` | 자동 플레이 봇 결과 JSON 스키마·재현성 비교 기준 |
 | `game/README.md` | 단계별 개발 기록 (과거 이력) |
 
 - 기획 내용(`docs/GDD.md`, `QA_RULES.md`의 규칙)은 GPT 게임 디렉터 검토 없이 변경하지 않습니다. 변경이 필요하면 제안으로 보고합니다.
@@ -44,8 +45,10 @@
   - 전체: `bash tools/run_godot_tests.sh <godot 실행 파일> game`
   - 개별: `<godot> --headless --path game -s res://tests/test_step01.gd`
   - 봇: `<godot> --headless --fixed-fps 60 --path game -s res://tests/bot_playthrough.gd` (환경 변수 `SEED` 로 시드 고정, `BOT_OUT=<절대 경로>.json` 이면 결과 JSON 저장)
-  - 봇 결과 검증·집계: `python3 tools/bot_metrics.py finalize|aggregate|selftest`
+  - 봇 결과 검증·집계: `python3 tools/bot_metrics.py finalize|aggregate|compare|repro-summary|selftest`
   - CI: Actions → Godot project QA → Run workflow → `run_bot` 체크, `bot_seeds` (기본 1~10)
+  - 재현성: 같은 화면에서 `run_repro` 체크, `repro_seeds` (기본 1,2,3) — 같은 시드 2회 실행 비교
+  - 게임 코드에서 실제 시계(`Time.get_ticks_*`)로 게임 동작을 정하거나, 연출에 전역 난수를 쓰지 않습니다 (시드 재현성)
 - 처음 실행 전 한 번: `<godot> --headless --path game --editor --import --quit`
 - 기존 테스트는 FAIL이 있어도 종료 코드 0이므로, 결과는 반드시 출력의 `PASS`/`FAIL` 줄로 판단합니다.
 - 테스트를 실행하지 못했으면 통과했다고 보고하지 않습니다. "미검증"으로 표시합니다.

@@ -9,8 +9,10 @@ extends SceneTree
 #   일시정지(레벨업 창·슬픔 알림·유산 창) 시간은 빠지고, 전환 슬로모션은 느려진 만큼 반영됩니다.
 # - 측정할 수 없는 값은 null 로 기록합니다.
 # - 종료 코드: 0 = 정상(game_over / timeout), 2 = 실행 오류(error), 3 = JSON 저장 실패
+# - 스키마 v2 (Milestone 02-B): 무적 종료를 "예상(설정값)"과 "관측"으로 분리, 실제 프레임 간격 검증,
+#   최종 무기 목록. 자세한 정의는 docs/BOT_METRICS.md
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 ## 전환 순간 "아기 주변 적"을 세는 반경 (Godot 월드 단위). 분석용 기준이며 게임 규칙 값이 아님
 const NEARBY_RADIUS := 300.0
 const MAX_FRAMES := 60 * 720
@@ -33,11 +35,24 @@ var parent_level_at_transition = null
 var baby_hp_at_transition = null
 var baby_max_hp_at_transition = null
 var nearby_at_transition = null
-var grace_end_sec = null
+## 설정값(GameManager.transition_grace_time)으로 계산한 예상 무적 종료 시각
+var grace_end_expected_sec = null
+## 실제로 관측한 무적 종료 시각 (관측하지 못하면 null)
+var grace_end_observed_sec = null
+## 관측 방법: "invincibility_zero" (무적 0 을 직접 봄) / "first_hit" (무적 종료 프레임에 바로 맞음)
+var grace_end_observed_via = null
 var nearby_at_grace_end = null
 var first_damage_sec = null
 var first_damage_amount = null
 var baby_death_sec = null
+
+# --- 프레임 간격 검증 (엔진이 실제로 넘겨준 process delta 를 기록) ---
+var _scale_at_frame_start := 1.0
+var _pd_seen := 0
+var _pd_samples := 0
+var _pd_skipped := 0
+var _pd_min := INF
+var _pd_max := -INF
 
 var _finished := false
 var _last_clock := -1.0
@@ -72,6 +87,8 @@ func _physics_process(_d: float) -> bool:
 	if _finished:
 		return true
 	frame += 1
+	# 이 프레임 시작 시점의 시간 배율 (엔진은 프레임 시작 때의 배율로 process delta 를 계산)
+	_scale_at_frame_start = Engine.time_scale
 	if _watchdog():
 		return true
 	var gm = root.get_node("GameManager")
@@ -175,17 +192,44 @@ func _on_state_changed(_new_state) -> void:
 		baby_hp_at_transition = baby.hp
 		baby_max_hp_at_transition = baby.stats.max_hp
 	nearby_at_transition = _count_nearby()
+	# 예상 무적 종료: 무적 시간과 게임 시계는 둘 다 일시정지 중 멈추고 같은 delta 로 흐르므로 단순 합
+	if control_sec != null:
+		grace_end_expected_sec = control_sec + gm.transition_grace_time
 
-## 전환 유예 무적이 끝난 순간 (일시정지 중에는 무적 시간도 멈추므로 일시정지가 아닐 때만 확인)
+## 전환 유예 무적 종료 확인 (일시정지 중에는 무적 시간도 멈추므로 일시정지가 아닐 때만)
+## 봇의 물리 처리는 같은 프레임의 캐릭터 처리보다 먼저 불리므로, 여기서 무적 0 을 보면
+## 직전 프레임에 무적이 끝났고 그 프레임에 맞지 않았다는 뜻입니다.
+## 무적이 끝난 바로 그 프레임에 맞아 무적이 다시 걸리면 여기서는 0 을 볼 수 없으므로
+## _on_baby_damaged 가 그 피격 시각을 관측값으로 기록합니다.
 func _check_grace_end(gm) -> void:
-	if control_sec == null or grace_end_sec != null or paused:
+	if control_sec == null or paused or gm.get_state_name() != "BABY_ACTIVE":
 		return
-	if gm.get_state_name() != "BABY_ACTIVE":
+	var now = _clock()
+	# 예상 무적 종료 시각을 처음 넘긴 관측 프레임의 주변 적 수
+	if nearby_at_grace_end == null and grace_end_expected_sec != null and now != null \
+			and now >= grace_end_expected_sec - 0.0005:
+		nearby_at_grace_end = _count_nearby()
+	if grace_end_observed_sec != null:
 		return
 	var baby = main.get_node_or_null("World/Baby")
 	if baby and baby.get_invincible_left() <= 0.0:
-		grace_end_sec = _clock()
-		nearby_at_grace_end = _count_nearby()
+		grace_end_observed_sec = now
+		grace_end_observed_via = "invincibility_zero"
+
+## 프레임 간격 검증: 엔진이 실제로 넘겨준 process delta 를 시간 배율로 나눠 실제 프레임 간격을 구함.
+## 배율이 프레임 도중 바뀐 프레임(전환 연출 시작·끝)은 나눗셈이 맞지 않으므로 제외하고 따로 셈.
+## 시작 직후 첫 프레임은 엔진 초기화 프레임이라 제외. 반드시 false 를 돌려줘야 함 (true = 종료)
+func _process(delta: float) -> bool:
+	_pd_seen += 1
+	var ts := Engine.time_scale
+	if _pd_seen <= 1 or ts <= 0.0 or not is_equal_approx(ts, _scale_at_frame_start):
+		_pd_skipped += 1
+		return false
+	var raw := delta / ts
+	_pd_samples += 1
+	_pd_min = minf(_pd_min, raw)
+	_pd_max = maxf(_pd_max, raw)
+	return false
 
 ## 5) 전환 후 아기가 처음 맞은 순간 (무적에 막히지 않고 들어간 첫 피격. 보호막이 전부 막아도 피격으로 셈)
 func _on_baby_damaged(amount: float) -> void:
@@ -193,6 +237,12 @@ func _on_baby_damaged(amount: float) -> void:
 		return
 	first_damage_sec = _clock()
 	first_damage_amount = amount
+	# 피해는 무적이 0 이하일 때만 들어갑니다 (CharacterBase.take_damage). 이 프레임 시작 때 봇은
+	# 무적이 남아 있는 것을 봤으므로(아니면 이미 관측됨), 무적은 바로 이 프레임에 끝나고 즉시 맞은 것
+	# → 무적 종료가 실제로 관측된 시각으로 기록 (같은 프레임에 무적이 다시 걸리는 경우)
+	if grace_end_observed_sec == null:
+		grace_end_observed_sec = first_damage_sec
+		grace_end_observed_via = "first_hit"
 
 ## 6) 아기 사망 순간
 func _on_baby_died() -> void:
@@ -257,6 +307,20 @@ func _build_result(reason: String, error_message) -> Dictionary:
 		inherited = gm.inherited
 	var commit := OS.get_environment("GIT_COMMIT")
 	var run_id := OS.get_environment("BOT_RUN_ID")
+	# 첫 피격이 예상 무적 종료 후 1물리 프레임 이내였는가 (게임 시계 기준, 측정 지연 ±1프레임 허용)
+	var step := 1.0 / float(Engine.physics_ticks_per_second)
+	var hit_at_grace = null
+	var after_grace = null
+	if grace_end_expected_sec != null:
+		if first_damage_sec != null:
+			after_grace = first_damage_sec - grace_end_expected_sec
+			hit_at_grace = absf(after_grace) <= step + 0.001
+		else:
+			var now = _clock()
+			if now != null and now > grace_end_expected_sec + step + 0.001:
+				hit_at_grace = false  # 판정 구간이 지나도록 맞지 않음
+	var env_fps := OS.get_environment("BOT_FIXED_FPS")
+	var declared_fps = int(env_fps) if env_fps.is_valid_int() else null
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"run_id": run_id if run_id != "" else ("local-seed-%s" % str(run_seed)),
@@ -282,24 +346,61 @@ func _build_result(reason: String, error_message) -> Dictionary:
 		"first_baby_damage_amount": _snap(first_damage_amount),
 		"nearby_enemies_at_parent_down": nearby_at_parent_down,
 		"nearby_enemies_at_grace_end": nearby_at_grace_end,
+		# --- v2: 무적 종료 (예상/관측 분리) ---
+		"grace_end_expected_sec": _snap(grace_end_expected_sec),
+		"grace_end_observed_sec": _snap(grace_end_observed_sec),
+		"grace_end_observed_via": grace_end_observed_via,
+		"hit_at_grace_end": hit_at_grace,
+		"first_damage_after_grace_sec": _snap(after_grace),
 		"events": {
 			"parent_down_sec": _snap(parent_down_sec),
 			"control_transfer_sec": _snap(control_sec),
-			"grace_end_sec": _snap(grace_end_sec),
 			"first_baby_damage_sec": _snap(first_damage_sec),
 			"baby_death_sec": _snap(baby_death_sec),
 		},
+		"weapons": _weapon_list(),
 		"frames": frame,
 		"max_frames": MAX_FRAMES,
-		"fixed_fps": _cmdline_fixed_fps(),
+		# --- v2: 프레임 간격 ---
+		"fixed_fps": declared_fps,
+		"process_delta_fixed": _process_delta_fixed(declared_fps),
+		"process_delta": {
+			"samples": _pd_samples,
+			"skipped": _pd_skipped,
+			"min": snappedf(_pd_min, 0.0000001) if _pd_samples > 0 else null,
+			"max": snappedf(_pd_max, 0.0000001) if _pd_samples > 0 else null,
+		},
 	}
 
-func _cmdline_fixed_fps():
-	var args := OS.get_cmdline_args()
-	var i := args.find("--fixed-fps")
-	if i >= 0 and i + 1 < args.size() and args[i + 1].is_valid_int():
-		return int(args[i + 1])
-	return null
+## 실제 관측한 process delta(시간 배율 제거)가 모든 프레임에서 같고, 지정 FPS 가 있으면 1/FPS 와 같은가.
+## 표본이 없으면 판단할 수 없으므로 null
+func _process_delta_fixed(declared_fps):
+	if _pd_samples < 2:
+		return null
+	var constant := (_pd_max - _pd_min) <= 0.000001
+	if declared_fps == null or int(declared_fps) <= 0:
+		return constant
+	return constant and absf(_pd_min - 1.0 / float(declared_fps)) <= 0.000001
+
+## 최종 무기 목록: 기본 공격(p_shot / b_shot = shot_level)과 얻은 무기 (얻은 순서)
+func _weapon_list():
+	if main == null or not is_instance_valid(main):
+		return null
+	var out := {}
+	for pair in [["parent", "World/Parent", "p_shot"], ["baby", "World/Baby", "b_shot"]]:
+		var c = main.get_node_or_null(pair[1])
+		if c == null:
+			out[pair[0]] = null
+			continue
+		var items := [{"id": pair[2], "level": int(c.shot_level)}]
+		var holder = c.get_node_or_null("Weapons")
+		if holder:
+			for w in holder.get_children():
+				if w.is_queued_for_deletion() or w.get("data") == null:
+					continue
+				items.append({"id": str(w.data.id), "level": int(w.level)})
+		out[pair[0]] = items
+	return out
 
 ## BOT_OUT 경로에 JSON 저장. 성공하면 OK
 func _write_json(data: Dictionary) -> int:
