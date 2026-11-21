@@ -1,0 +1,26 @@
+name: Game rules and AI code review
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'protect_the_baby_step12/protect_the_baby/**'
+      - 'QA_RULES.md'
+      - 'tools/qa_review.py'
+      - '.github/workflows/game-ai-review.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static rules and optional OpenAI review
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4.1-mini
+        run: python3 tools/qa_review.py
