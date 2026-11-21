@@ -17,13 +17,13 @@ on:
   workflow_dispatch:
     inputs:
       run_bot:
-        description: '자동 플레이 봇도 실행 (측정용, 실패해도 QA 결과에 영향 없음)'
+        description: '자동 플레이 봇 측정도 실행 (기본 QA 결과에는 영향 없음)'
         type: boolean
         default: false
-      bot_seed:
-        description: '봇 난수 시드 (비우면 무작위)'
+      bot_seeds:
+        description: '봇 시드 목록 (쉼표 구분 정수, 최대 20개)'
         type: string
-        default: ''
+        default: '1,2,3,4,5,6,7,8,9,10'
 
 permissions:
   contents: read
@@ -90,12 +90,58 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  bot-playthrough:
-    name: Bot playthrough (measurement only)
+  # ── 자동 플레이 봇 측정 (수동 실행 + run_bot 체크 시에만) ─────────────
+  # 아래 세 작업은 continue-on-error 라서 실패해도 워크플로/기본 QA 결과를 바꾸지 않지만,
+  # 작업 자체는 실패(빨간 X)로 표시됩니다.
+  bot-plan:
+    name: Bot playtest — plan seeds
     if: github.event_name == 'workflow_dispatch' && inputs.run_bot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      seeds: ${{ steps.parse.outputs.seeds }}
+      count: ${{ steps.parse.outputs.count }}
+    steps:
+      - name: Parse seed list
+        id: parse
+        shell: bash
+        env:
+          SEEDS_INPUT: ${{ inputs.bot_seeds }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          raw = os.environ.get("SEEDS_INPUT", "")
+          items = [s.strip() for s in raw.split(",") if s.strip()]
+          try:
+              seeds = [int(s) for s in items]
+          except ValueError:
+              sys.exit("bot_seeds 는 쉼표로 구분한 정수여야 합니다: %r" % raw)
+          seeds = list(dict.fromkeys(seeds))
+          if not 1 <= len(seeds) <= 20:
+              sys.exit("시드는 1~20개여야 합니다 (현재 %d개)" % len(seeds))
+          print("seeds=" + json.dumps(seeds))
+          print("count=%d" % len(seeds))
+          PY
+
+  bot-run:
+    name: Bot playtest — seed ${{ matrix.seed }}
+    needs: bot-plan
+    if: github.event_name == 'workflow_dispatch' && inputs.run_bot && needs.bot-plan.outputs.count != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        seed: ${{ fromJSON(needs.bot-plan.outputs.seeds) }}
+    env:
+      SEED: ${{ matrix.seed }}
+      BOT_OUT: ${{ github.workspace }}/bot-results/seed-${{ matrix.seed }}.json
+      BOT_LOG: ${{ github.workspace }}/bot-results/seed-${{ matrix.seed }}.log
+      BOT_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-seed-${{ matrix.seed }}
+      GIT_COMMIT: ${{ github.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -111,14 +157,71 @@ jobs:
         run: godot --headless --path "$PROJECT_DIR" --editor --import --quit
 
       - name: Run bot
+        id: run
         shell: bash
-        env:
-          SEED: ${{ inputs.bot_seed }}
         run: |
-          timeout 1500 godot --headless --fixed-fps 60 --path "$PROJECT_DIR" -s res://tests/bot_playthrough.gd 2>&1 | tee bot.log
-          {
-            echo "## 자동 플레이 봇 결과 (측정용)"
-            echo '```'
-            grep -E '^RUN|유산:|아기 HP' bot.log || echo "RUN 결과 줄 없음 — 로그 확인"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$(dirname "$BOT_OUT")"
+          set +e
+          timeout --kill-after=10 1200 godot --headless --fixed-fps 60 --path "$PROJECT_DIR" \
+            -s res://tests/bot_playthrough.gd > "$BOT_LOG" 2>&1
+          code=$?
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          echo "godot exit code: $code"
+          grep -E '^RUN|유산:|아기 HP|BOT_' "$BOT_LOG" || echo "(RUN/BOT 줄 없음)"
+
+      - name: Finalize and validate result JSON
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/bot_metrics.py finalize --json "$BOT_OUT" --log "$BOT_LOG" \
+            --exit-code "${{ steps.run.outputs.exit_code || 1 }}" --seed "$SEED" --run-id "$BOT_RUN_ID"
+
+      - name: Upload run result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-seed-${{ matrix.seed }}
+          path: bot-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  bot-aggregate:
+    name: Bot playtest — aggregate
+    needs: [bot-plan, bot-run]
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.run_bot && needs.bot-plan.outputs.count != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Self-test result validator
+        run: python3 tools/bot_metrics.py selftest
+
+      - name: Download run results
+        continue-on-error: true  # 결과가 하나도 없어도 집계 단계가 "누락"으로 실패 처리
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bot-seed-*
+          path: bot-results
+          merge-multiple: true
+
+      - name: Validate and aggregate
+        shell: bash
+        run: |
+          mkdir -p bot-results
+          python3 tools/bot_metrics.py aggregate --dir bot-results \
+            --expected "${{ needs.bot-plan.outputs.count }}" --out bot-summary.json
+
+      - name: Upload combined results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-playtest-results
+          path: |
+            bot-results/
+            bot-summary.json
+          if-no-files-found: warn
+          retention-days: 30

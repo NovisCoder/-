@@ -8,6 +8,8 @@
 - 기획서 `GAME_DESIGN.md` → `docs/GDD.md` 로 이동(내용 그대로, 단일 기준 문서). 아래 기록의 `GAME_DESIGN.md` 는 이 파일을 뜻합니다.
 - 중복되어 있던 `GAME_DESIGN.md`, `CHANGELOG.md` 사본(프로젝트 폴더 안) 삭제. 이 `CHANGELOG.md` 하나만 유지.
 - GitHub Actions: Godot QA가 Pull Request에서도 실행되고 `tests/test_step*.gd` 를 자동 실행. AI 게임 디렉터 평가는 수동 실행·버전 태그 때만 실행.
+- 자동 플레이 봇 측정: `bot_playthrough.gd` 가 `BOT_OUT` 경로에 결과 JSON(스키마 v1)을 저장. 전환 순간(부모 쓰러짐·조작권 전환·첫 피격·아기 사망)과 반경 300 주변 적 수 기록. 봇의 이동·카드 선택 방식과 게임 코드는 변경 없음.
+- Godot QA 수동 실행에서 `run_bot` 을 켜면 여러 시드(기본 1~10)를 병렬 실행하고, `tools/bot_metrics.py` 로 검증·집계해 artifact 로 업로드.
 
 ## v0.1.0 — 첫 평가용 빌드 (2026-11-21)
 
