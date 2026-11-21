@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 12단계 점검: 전환 연출 (슬로모션 + 붉은 테두리 + 카메라 확대·흔들림 + 흰 번쩍임)
 #  A: 정상 전환 흐름과 시간
 #  B: 연출 도중 새 판 시작 → 속도 원래대로, 이전 연출은 무시
@@ -11,6 +13,7 @@ var t0 := 0
 var saw := {}
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step15")
 	new_run()
 
 func new_run() -> void:

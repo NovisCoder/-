@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 8단계 자동 점검: 유산 3개(1회 발동), 보호막 흡수, 우산 10초, 호통, 우렁찬 울음, 유산 없을 때
 
 var frame := 0
@@ -8,6 +10,7 @@ var near_p: Node2D; var far_p: Node2D; var cry_near: Node2D; var cry_far: Node2D
 var cry_hits := 0
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step08")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0
 	root.add_child(main)

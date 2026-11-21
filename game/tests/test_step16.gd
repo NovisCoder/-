@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 재현성 점검 (Milestone 02-B)
 #  A: 지키는 별 재타격 간격 = 게임 시간 0.5초 (보통 속도)
 #  B: 슬로모션(시간 배율 0.25)에서도 게임 시간 0.5초 (실제 시간이 아님)
@@ -28,6 +30,7 @@ var d_wait := 0
 var main: Node
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step16")
 	seed(16)
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0

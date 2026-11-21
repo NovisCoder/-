@@ -1,10 +1,13 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 1단계 회귀: 대각선 속도, 아기 추적, 카메라
 
 var main: Node
 var frame := 0
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step01")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 

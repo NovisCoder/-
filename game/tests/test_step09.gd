@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 9단계 자동 점검: 적 3종, 등장 시간, 난이도 곡선, 체력 강화, 원거리 적, 연기 탄, 웨이브
 
 var frame := 0
@@ -12,6 +14,7 @@ var aim_total := 0
 var aim_ok := 0
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step09")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0
 	root.add_child(main)

@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 속도 점검: 게임 속도 배율, 플레이어 최저 속도, 적·플레이어 실제 이동, 속도형 카드
 
 var frame := 0
@@ -6,6 +8,7 @@ var fails := 0
 var saved := {}
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step11")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0
 	root.add_child(main)

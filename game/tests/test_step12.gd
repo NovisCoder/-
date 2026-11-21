@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 11단계 점검: 골드, 기록 저장·불러오기, 결과·타이틀 표시, HUD 전환, Tab 개발용 표시
 
 var frame := 0
@@ -6,6 +8,7 @@ var fails := 0
 var saved := {}
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step12")
 	var sm = root.get_node("SaveManager")
 	sm.save_path = "user://test_save.cfg"
 	sm.reset_all()

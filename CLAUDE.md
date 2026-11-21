@@ -52,6 +52,7 @@
 - 처음 실행 전 한 번: `<godot> --headless --path game --editor --import --quit`
 - 기존 테스트는 FAIL이 있어도 종료 코드 0이므로, 결과는 반드시 출력의 `PASS`/`FAIL` 줄로 판단합니다.
 - 테스트를 실행하지 못했으면 통과했다고 보고하지 않습니다. "미검증"으로 표시합니다.
+- 새 `test_step*.gd` 는 `_initialize()` 첫 줄에서 `SaveGuard.isolate(self, "<이름>")` 를 불러 실제 저장 파일(`user://save.cfg`)과 분리합니다 (`game/tests/test_save_guard.gd`).
 
 ## 작업 범위
 
