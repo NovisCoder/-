@@ -1,20 +1,32 @@
-# Protect the Baby — QA Rules
+# 아기를 지켜라 — 게임 디렉터 검수 기준
 
-Project root: `protect_the_baby_step12/protect_the_baby`
+## 확정된 게임 규칙 (변경 제안과 구분)
+- PARENT_ACTIVE: 부모가 플레이어이며 적의 유일한 타겟. 이 단계의 아기는 적 공격 피해를 받지 않는다.
+- 부모 HP가 0이면 전환 연출 이후 BABY_ACTIVE: 조작권과 적 타겟이 아기로 이동한다.
+- 전환 직후 유예(무적, 적 밀어내기, 투사체 정리)와 슬로모션 구현을 검토한다.
+- GAME_OVER: 부모와 아기 모두 쓰러진 뒤.
+- 새 게임 시작 시 상태·타겟·타임스케일·카운터·신호를 안전하게 초기화한다.
+- 기존 게임의 '부모는 우산, 아기도 자신을 지킬 힘이 있다'라는 메시지를 보존한다.
+- Godot 4.x 프로젝트이며 실제 코드가 설계의 진실 원천이다. 새 기능은 '제안'이지 확정 사항이 아니다.
 
-## Confirmed game design
-1. The game begins in PARENT_ACTIVE. Enemies target the parent, not the baby.
-2. While the parent is alive, the baby must not be damaged by enemies.
-3. When parent HP reaches zero, parent control is lost and the game transitions to BABY_ACTIVE; the baby becomes the enemy target and player-controlled character.
-4. The transition may include a short slow-motion sequence, grace invulnerability and enemy knockback. Check the implementation for consistency with these design choices.
-5. GAME_OVER occurs only after the parent and baby have both fallen.
-6. Restart must reset run-specific state, target, time scale, counters and stale signals.
-7. Keep the gameplay and save system compatible with Godot 4.x and the project's declared version.
+## 게임 디렉터의 평가 관점
+1. 첫 30~90초의 명료함, 조작 학습, 즉각적 보상과 전투 재미
+2. 핵심 루프: 이동→회피/전투→획득→강화→위험 증가→전환→결과→재도전
+3. 강화 선택의 전략적 차별성, 플레이스타일, 빌드 시너지와 무의미한 선택
+4. 적의 행동 다양성, 공격 예고, 공정한 피격, 난이도 상승 곡선
+5. 부모의 선택이 아기의 생존에 미치는 영향과 감정적 차별화
+6. 타격감·가독성·UI·사운드·전환 연출·온보딩
+7. 재도전 동기, 보상 구조, 세션 길이, 반복 피로도
+8. MVP 개발 비용 대비 재미 개선 효과, 신규 기능보다 핵심 루프 완성 우선
 
-## Review standards
-- Prioritize reproducible runtime bugs, broken scene/script references, signal lifecycle, collision masks, missing guards, resource paths and performance regressions.
-- Check whether a change violates any rule above, with precise file/line references.
-- Distinguish **confirmed code evidence** from **potential risks** and **requires playtesting**.
-- Review only the provided code. Do not claim the game was playtested.
-- Recommend fixes and tests; do not automatically change gameplay or assets.
-- Return a concise Korean report: severity, location, evidence, suggested fix, test scenario.
+## 필수 산출물
+- 한국어로 작성하고 **실제 플레이하지 않았음**을 명시한다.
+- 확인된 구현 사실, 코드에서 추론한 UX 위험, 검증 전 가설을 분리한다.
+- 8개 평가 영역 각각에 근거 및 '판단 보류' 가능성을 표시한다. 점수를 매길 경우 '코드 기반 잠정 점수'로 명시한다.
+- 개선안은 최대 5개로 우선순위 P0/P1/P2, 기대되는 플레이어 경험, 변경 이유, 구현 비용(S/M/L), 부작용, 검증 방법을 제시한다.
+- 최상위 개선안 1~3개에 대해 **Claude에게 전달할 개발 명세**를 작성한다: 목표, 범위/비범위, 변경 파일 후보, 구체적인 상태·수치·UI 동작(수치는 초기 가설), 예외 처리, 완료 조건, Godot 테스트 시나리오.
+- 설계 규칙을 변경하는 제안은 반드시 '기존 규칙 변경 제안 — 사용자 결정 필요'라고 표시한다.
+- 에셋/연출 제안은 별도 섹션으로 정리한다.
+- 버전 비교 정보가 제공되면 변경 효과와 미해결 제안을 추적한다. 제공되지 않으면 비교했다고 주장하지 않는다.
+- 코드가 일부만 제공되면 반드시 검토 범위 제한을 밝힌다.
+- 출처가 없는 시장성/유저 반응/실제 플레이 경험을 만들어내지 않는다.
