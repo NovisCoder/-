@@ -1,10 +1,13 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 2단계 자동 점검: 테스트 키를 실제 키 입력으로 보내 전환 시나리오 확인
 
 var frame := 0
 var fails := 0
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step02")
 	var packed: PackedScene = load("res://scenes/main/main.tscn")
 	var main := packed.instantiate()
 	root.add_child(main)

@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 3단계 자동 점검: 전환 + 유예 무적 + 아기 쓰러짐 → GAME_OVER + 새 판
 
 var frame := 0
@@ -6,6 +8,7 @@ var fails := 0
 var died_count := 0
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step03")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	current_scene = main

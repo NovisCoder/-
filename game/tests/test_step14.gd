@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 슬픔 점검: 부모가 쓰러지면 아기 능력치 20% 감소 + 가운데 알림(게임 멈춤) → 닫히면 유산 창
 
 var frame := 0
@@ -7,6 +9,7 @@ var main: Node
 var before := {}
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step14")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0
 	root.add_child.call_deferred(main)

@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 4단계 자동 점검: 적 추적, 접촉 피해, 아기 보호, 타겟 전환, 밀어내기, 게임 오버 정지
 
 var frame := 0
@@ -11,6 +13,7 @@ var t_switch := -1
 var saved := {}
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step04")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0  # 6단계부터 생긴 '결과 화면 이동'을 미뤄서 4단계 상황만 확인
 	root.add_child(main)

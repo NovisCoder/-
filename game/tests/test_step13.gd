@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 유산 점검: 부모가 쓰러지면 부모가 얻은 것 중 1개를 아기가 물려받음
 #  A: 무기 물려받기 (창, 후보, 일시정지, 적용, HUD, 이후 아기 무기 카드로 계속 올리기)
 #  B: 부모가 얻은 것이 없으면 창 없음
@@ -12,6 +14,7 @@ var main: Node
 var saved := {}
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step13")
 	seed(3)
 	new_run()
 

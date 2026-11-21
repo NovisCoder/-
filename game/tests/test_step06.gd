@@ -1,4 +1,6 @@
 extends SceneTree
+# 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
+const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 6단계 자동 점검: 타이틀 → (엄마·딸 선택) → 플레이 → 부모 쓰러짐 → 아기 쓰러짐 → 결과 → 다시 하기 → 타이틀
 
 var frame := 0
@@ -6,6 +8,7 @@ var fails := 0
 var mark := 0
 
 func _initialize() -> void:
+	SaveGuard.isolate(self, "step06")
 	change_scene_to_file("res://scenes/ui/title.tscn")
 
 func gm(): return root.get_node("GameManager")

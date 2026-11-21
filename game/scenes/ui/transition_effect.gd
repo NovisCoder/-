@@ -34,6 +34,9 @@ var _material: ShaderMaterial
 ## 흔들림이 끝나는 시각 (밀리초, 실제 시계 기준)
 var _shake_until: int = 0
 var _tweens: Array[Tween] = []
+## 흔들림 전용 난수. 화면 연출이 게임 전역 난수(적 생성·카드 등)를 소비하지 않도록 분리합니다.
+## (흔들림 길이는 실제 시계 기준이라 프레임 수가 실행마다 다를 수 있어, 전역 난수를 쓰면 시드 재현성이 깨짐)
+var _shake_rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -82,7 +85,7 @@ func _process(_delta: float) -> void:
 	var left := _shake_until - Time.get_ticks_msec()
 	if left > 0:
 		var power := shake_strength * clampf(float(left) / SHAKE_MS, 0.0, 1.0)
-		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * power
+		camera.offset = Vector2(_shake_rng.randf_range(-1, 1), _shake_rng.randf_range(-1, 1)) * power
 	elif camera.offset != Vector2.ZERO:
 		camera.offset = Vector2.ZERO
 
