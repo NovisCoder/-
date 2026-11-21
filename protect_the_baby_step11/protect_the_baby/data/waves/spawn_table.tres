@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SpawnTable" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/spawn_entry.gd" id="1_gg4tb"]
+[ext_resource type="Resource" path="res://data/enemies/cold_virus.tres" id="2_26m07"]
+[ext_resource type="Resource" path="res://data/enemies/smog_cloud.tres" id="3_my3uy"]
+[ext_resource type="Resource" path="res://data/enemies/cigarette_smoke.tres" id="4_pcaat"]
+[ext_resource type="Script" path="res://data/resource_types/spawn_table.gd" id="5_37cxn"]
+
+[sub_resource type="Resource" id="Resource_cn76q"]
+script = ExtResource("1_gg4tb")
+enemy = ExtResource("2_26m07")
+weight = 6.0
+
+[sub_resource type="Resource" id="Resource_k54ti"]
+script = ExtResource("1_gg4tb")
+enemy = ExtResource("3_my3uy")
+unlock_time = 60.0
+weight = 2.0
+
+[sub_resource type="Resource" id="Resource_c8w1y"]
+script = ExtResource("1_gg4tb")
+enemy = ExtResource("4_pcaat")
+unlock_time = 180.0
+weight = 2.0
+
+[resource]
+script = ExtResource("5_37cxn")
+entries = Array[ExtResource("1_gg4tb")]([SubResource("Resource_cn76q"), SubResource("Resource_k54ti"), SubResource("Resource_c8w1y")])

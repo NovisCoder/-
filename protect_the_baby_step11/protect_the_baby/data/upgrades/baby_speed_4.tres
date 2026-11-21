@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/upgrade_data.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+title = "쌩쌩 기기"
+description = "이동 속도 +12%"
+owner = 1
+branch = 4
+tier = 4
+effect = 1
+stat = "move_speed"
+value = 1.12
+special_id = ""
+is_legacy = false

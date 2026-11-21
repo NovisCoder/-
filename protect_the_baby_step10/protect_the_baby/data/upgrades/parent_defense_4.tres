@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/upgrade_data.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+title = "호통"
+description = "맞을 때 주변 적을 밀쳐냄"
+owner = 0
+branch = 2
+tier = 4
+effect = 3
+stat = ""
+value = 0.0
+special_id = "roar_knockback"
+is_legacy = false

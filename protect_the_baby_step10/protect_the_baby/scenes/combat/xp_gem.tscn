@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/combat/xp_gem.gd" id="1_gem"]
+
+[node name="XpGem" type="Node2D"]
+z_index = -2
+script = ExtResource("1_gem")
+
+[node name="Visual" type="Polygon2D" parent="."]
+color = Color(0.45, 0.9, 1, 1)
+polygon = PackedVector2Array(0, -7, 5, 0, 0, 7, -5, 0)

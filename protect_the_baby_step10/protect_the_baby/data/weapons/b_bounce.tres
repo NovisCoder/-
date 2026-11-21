@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/weapon_data.gd" id="1_our3u"]
+[ext_resource type="Script" path="res://scenes/weapons/bounce_weapon.gd" id="2_7ke45"]
+
+[resource]
+script = ExtResource("1_our3u")
+id = "b_bounce"
+title = "통통 공"
+owner = 1
+color = Color(1, 0.55, 0.8, 1)
+weapon_script = ExtResource("2_7ke45")
+descriptions = PackedStringArray("2.4초마다 다른 적에게\n2번 튕기는 공 (×0.9)", "3번 튕김, 피해 ×1.0", "공 2개", "4번 튕김, 피해 ×1.2", "5번 튕김, 피해 ×1.3")
+damage_factor = PackedFloat32Array(0.9, 1, 1, 1.2, 1.3)
+cooldown = PackedFloat32Array(2.4, 2.2, 2.1, 2, 1.8)
+count = PackedInt32Array(1, 1, 2, 2, 2)
+power = PackedFloat32Array(2, 3, 3, 4, 5)

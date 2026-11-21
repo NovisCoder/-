@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CharacterStats" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/character_stats.gd" id="1_stats"]
+
+[resource]
+script = ExtResource("1_stats")
+max_hp = 40.0
+damage_taken_multiplier = 1.5
+invincible_time = 0.2
+move_speed = 170.0
+attack_damage = 10.0
+attack_interval = 1.5
+attack_range = 120.0
