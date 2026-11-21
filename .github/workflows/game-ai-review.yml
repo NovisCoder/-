@@ -1,4 +1,4 @@
-name: Game rules and AI code review
+name: Game Director Review
 
 on:
   push:
@@ -12,15 +12,26 @@ on:
 
 permissions:
   contents: read
+  issues: write
+
+concurrency:
+  group: game-director-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  review:
+  game-director:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - name: Static rules and optional OpenAI review
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate player-experience review and Claude development specs
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4.1-mini
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: python3 tools/qa_review.py
