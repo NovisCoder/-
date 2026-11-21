@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "run_id": "local-repro-1-a",
+  "seed": 1,
+  "git_commit": null,
+  "godot_version": "4.7.2-stable (official)",
+  "termination_reason": "game_over",
+  "parent_survival_sec": 303.663,
+  "baby_survival_sec": 1.667,
+  "total_survival_sec": 305.329,
+  "parent_level_at_transition": 8,
+  "final_level": 8,
+  "kills": 244,
+  "inheritance": "단단한 품",
+  "baby_hp_at_transition": 36.758,
+  "nearby_enemies_at_transition": 34,
+  "time_to_first_baby_damage_sec": 1.5,
+  "error_message": null,
+  "time_basis": "game_clock_sec",
+  "nearby_radius": 300.0,
+  "baby_max_hp_at_transition": 36.758,
+  "first_baby_damage_amount": 32.4,
+  "nearby_enemies_at_parent_down": 33,
+  "nearby_enemies_at_grace_end": 41,
+  "grace_end_expected_sec": 305.163,
+  "grace_end_observed_sec": 305.163,
+  "grace_end_observed_via": "first_hit",
+  "hit_at_grace_end": true,
+  "first_damage_after_grace_sec": 0.0,
+  "events": {
+    "parent_down_sec": 303.35,
+    "control_transfer_sec": 303.663,
+    "first_baby_damage_sec": 305.163,
+    "baby_death_sec": 305.329
+  },
+  "weapons": {
+    "parent": [
+      {
+        "id": "p_shot",
+        "level": 1
+      }
+    ],
+    "baby": [
+      {
+        "id": "b_shot",
+        "level": 1
+      }
+    ]
+  },
+  "frames": 18611,
+  "max_frames": 43200,
+  "fixed_fps": 60,
+  "process_delta_fixed": true,
+  "process_delta": {
+    "samples": 18608,
+    "skipped": 2,
+    "min": 0.0166667,
+    "max": 0.0166667
+  }
+}

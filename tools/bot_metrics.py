@@ -61,17 +61,30 @@ REQUIRED = {
     "fixed_fps": (INT, True),
     "process_delta_fixed": (BOOL, True),
     "weapons": (DICT, True),
+    # Always written by the v2 bot and used by compare(); required so a run that lacks
+    # them fails validation instead of silently becoming "not comparable".
+    "baby_max_hp_at_transition": (NUM, True),
+    "first_baby_damage_amount": (NUM, True),
+    "nearby_enemies_at_parent_down": (INT, True),
+    "nearby_enemies_at_grace_end": (INT, True),
+    "grace_end_observed_via": (STR, True),
+    "events": (DICT, True),
+    "frames": (INT, True),
 }
+EVENT_KEYS = ("parent_down_sec", "control_transfer_sec", "first_baby_damage_sec", "baby_death_sec")
+OBSERVED_VIA = ("invincibility_zero", "first_hit")
 TRANSITION_FIELDS = (
     "baby_survival_sec",
     "parent_level_at_transition",
     "baby_hp_at_transition",
+    "baby_max_hp_at_transition",
     "nearby_enemies_at_transition",
     "grace_end_expected_sec",
 )
 NULL_WITHOUT_TRANSITION = TRANSITION_FIELDS + (
-    "time_to_first_baby_damage_sec", "inheritance",
-    "grace_end_observed_sec", "hit_at_grace_end",
+    "time_to_first_baby_damage_sec", "first_baby_damage_amount", "inheritance",
+    "grace_end_observed_sec", "grace_end_observed_via", "hit_at_grace_end",
+    "nearby_enemies_at_grace_end",
 )
 
 # Reproducibility comparison -------------------------------------------------
@@ -166,11 +179,25 @@ def validate(data):
 
     if data["error_message"] is not None:
         problems.append("error_message must be null for " + reason)
-    for field in ("seed", "parent_survival_sec", "total_survival_sec", "final_level", "kills", "weapons"):
+    for field in ("seed", "parent_survival_sec", "total_survival_sec", "final_level", "kills", "weapons",
+                  "events", "frames"):
         if data[field] is None:
             problems.append("%s must not be null for %s" % (field, reason))
     if data["weapons"] is not None:
         problems += _weapons_problems(data["weapons"])
+    if data["events"] is not None:
+        for key in EVENT_KEYS:
+            if key not in data["events"]:
+                problems.append("events.%s missing" % key)
+            elif data["events"][key] is not None and not _is_type(data["events"][key], NUM):
+                problems.append("wrong type for events.%s: %r" % (key, data["events"][key]))
+    via = data["grace_end_observed_via"]
+    if via is not None and via not in OBSERVED_VIA:
+        problems.append("unknown grace_end_observed_via %r" % via)
+    if (via is None) != (data["grace_end_observed_sec"] is None):
+        problems.append("grace_end_observed_via and grace_end_observed_sec must be both set or both null")
+    if (data["first_baby_damage_amount"] is None) != (data["time_to_first_baby_damage_sec"] is None):
+        problems.append("first_baby_damage_amount and time_to_first_baby_damage_sec must be both set or both null")
 
     transitioned = data["baby_survival_sec"] is not None
     if transitioned:
@@ -498,99 +525,183 @@ def _write_summary(text):
 # selftest
 # ----------------------------------------------------------------------------
 
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "bot_result_v2_seed1.json")
+
+
 def _sample(reason="game_over", **over):
+    """A complete v2 result shaped like real bot output (every field the bot writes)."""
     data = {
         "schema_version": 2, "run_id": "t", "seed": 1, "git_commit": None, "godot_version": "4.7.2",
         "termination_reason": reason, "parent_survival_sec": 300.0, "baby_survival_sec": 2.5,
         "total_survival_sec": 302.5, "parent_level_at_transition": 9, "final_level": 9, "kills": 120,
         "inheritance": None, "baby_hp_at_transition": 32.0, "nearby_enemies_at_transition": 14,
         "time_to_first_baby_damage_sec": 1.5, "error_message": None,
+        "time_basis": "game_clock_sec", "nearby_radius": 300.0,
+        "baby_max_hp_at_transition": 32.0, "first_baby_damage_amount": 43.2,
+        "nearby_enemies_at_parent_down": 12, "nearby_enemies_at_grace_end": 15,
         "grace_end_expected_sec": 301.5, "grace_end_observed_sec": 301.5, "grace_end_observed_via": "first_hit",
-        "hit_at_grace_end": True, "fixed_fps": 60, "process_delta_fixed": True,
-        "weapons": {"parent": [{"id": "p_shot", "level": 2}, {"id": "p_fan", "level": 1}],
-                    "baby": [{"id": "b_shot", "level": 1}]},
+        "hit_at_grace_end": True, "first_damage_after_grace_sec": 0.0,
         "events": {"parent_down_sec": 299.7, "control_transfer_sec": 300.0,
                    "first_baby_damage_sec": 301.5, "baby_death_sec": 302.5},
-        "frames": 20000,
+        "weapons": {"parent": [{"id": "p_shot", "level": 2}, {"id": "p_fan", "level": 1}],
+                    "baby": [{"id": "b_shot", "level": 1}]},
+        "frames": 20000, "max_frames": 43200,
+        "fixed_fps": 60, "process_delta_fixed": True,
+        "process_delta": {"samples": 19990, "skipped": 2, "min": 0.0166667, "max": 0.0166667},
     }
     data.update(over)
     return data
 
 
-NO_TRANSITION = dict(baby_survival_sec=None, total_survival_sec=300.0, parent_level_at_transition=None,
-                     baby_hp_at_transition=None, nearby_enemies_at_transition=None,
-                     time_to_first_baby_damage_sec=None, grace_end_expected_sec=None,
-                     grace_end_observed_sec=None, grace_end_observed_via=None, hit_at_grace_end=None)
+# A run where the parent never fell (timeout in the parent phase): every transition value is null.
+NO_TRANSITION = dict(
+    baby_survival_sec=None, total_survival_sec=300.0, parent_level_at_transition=None,
+    baby_hp_at_transition=None, baby_max_hp_at_transition=None, nearby_enemies_at_transition=None,
+    time_to_first_baby_damage_sec=None, first_baby_damage_amount=None, first_damage_after_grace_sec=None,
+    grace_end_expected_sec=None, grace_end_observed_sec=None, grace_end_observed_via=None,
+    hit_at_grace_end=None, nearby_enemies_at_grace_end=None, nearby_enemies_at_parent_down=None,
+    events={"parent_down_sec": None, "control_transfer_sec": None,
+            "first_baby_damage_sec": None, "baby_death_sec": None},
+)
 
 
 def selftest():
     failures = []
 
-    def check(name, cond):
+    def check(name, cond, expected=None, actual=None):
+        """Print PASS/FAIL; on FAIL also print what was expected and what was observed."""
         print(("PASS " if cond else "FAIL ") + name)
         if not cond:
+            if expected is not None or actual is not None:
+                print("     expected: %r" % (expected,))
+                print("     actual:   %r" % (actual,))
             failures.append(name)
 
-    # --- validate ---
-    check("valid game_over", validate(_sample()) == [])
-    check("valid timeout without transition", validate(_sample("timeout", **NO_TRANSITION)) == [])
-    check("no transition but transition value -> invalid",
-          validate(_sample("timeout", **dict(NO_TRANSITION, nearby_enemies_at_transition=3))) != [])
-    check("no transition but grace observed -> invalid",
-          validate(_sample("timeout", **dict(NO_TRANSITION, grace_end_observed_sec=5.0))) != [])
-    check("game_over without first damage -> invalid", validate(_sample(time_to_first_baby_damage_sec=None)) != [])
-    check("game_over without observed grace end -> invalid", validate(_sample(grace_end_observed_sec=None)) != [])
-    check("game_over without hit_at_grace_end -> invalid", validate(_sample(hit_at_grace_end=None)) != [])
-    check("game_over without transition -> invalid", validate(_sample(**NO_TRANSITION)) != [])
-    check("first damage 0 is allowed (not confused with null)", validate(_sample(time_to_first_baby_damage_sec=0.0)) == [])
-    check("timeout after transition, never hit: hit_at_grace_end false ok",
-          validate(_sample("timeout", time_to_first_baby_damage_sec=None, grace_end_observed_sec=301.5,
-                           grace_end_observed_via="invincibility_zero", hit_at_grace_end=False)) == [])
-    check("hit_at_grace_end true without hit -> invalid",
-          validate(_sample("timeout", time_to_first_baby_damage_sec=None, hit_at_grace_end=True)) != [])
-    check("observed much earlier than expected -> invalid", validate(_sample(grace_end_observed_sec=300.0)) != [])
-    check("hit_at_grace_end must be bool", validate(_sample(hit_at_grace_end=1)) != [])
-    check("process_delta_fixed must be bool", validate(_sample(process_delta_fixed="yes")) != [])
-    check("weapons must be object", validate(_sample(weapons=[])) != [])
-    check("weapons item needs id+level", validate(_sample(weapons={"parent": [{"id": "p_shot"}], "baby": [{"id": "b_shot", "level": 1}]})) != [])
-    check("weapons null on success -> invalid", validate(_sample(weapons=None)) != [])
-    check("schema v1 rejected", validate(_sample(schema_version=1)) != [])
-    check("valid error run", validate(_sample("error", error_message="boom")) == [])
-    check("error without message -> invalid", validate(_sample("error")) != [])
-    check("unknown reason -> invalid", validate(_sample("crash")) != [])
-    check("missing field -> invalid", validate({k: v for k, v in _sample().items() if k != "kills"}) != [])
-    check("string kills -> invalid", validate(_sample(kills="120")) != [])
-    check("bool kills -> invalid", validate(_sample(kills=True)) != [])
-    check("integral float level accepted", validate(_sample(final_level=9.0)) == [])
-    check("negative time invalid", validate(_sample(time_to_first_baby_damage_sec=-0.1)) != [])
-    check("total mismatch invalid", validate(_sample(total_survival_sec=999.0)) != [])
-    check("error_message on success invalid", validate(_sample(error_message="x")) != [])
+    def check_valid(name, data):
+        problems = validate(data)
+        check(name, problems == [], expected=[], actual=problems)
 
-    # --- compare ---
-    match, diffs = compare(_sample(), _sample(run_id="other", git_commit="abc", process_delta={"samples": 3}))
-    check("compare: metadata differences ignored", match and not diffs)
-    match, _ = compare(_sample(), _sample(parent_survival_sec=300.001, total_survival_sec=302.501))
-    check("compare: 0.001 s snapping noise tolerated", match)
-    match, diffs = compare(_sample(), _sample(parent_survival_sec=300.017, total_survival_sec=302.517))
-    check("compare: one-frame (1/60 s) difference detected",
-          not match and {d["field"] for d in diffs} == {"parent_survival_sec", "total_survival_sec"})
-    match, diffs = compare(_sample(), _sample(kills=121))
-    check("compare: integer difference detected", not match and diffs[0]["field"] == "kills")
-    match, diffs = compare(_sample(), _sample(weapons={"parent": [{"id": "p_shot", "level": 3}],
-                                                       "baby": [{"id": "b_shot", "level": 1}]}))
-    check("compare: weapon list difference detected", not match and diffs[0]["field"] == "weapons")
-    match, diffs = compare(_sample(), _sample(inheritance="단단한 품"))
-    check("compare: inheritance difference detected", not match and diffs[0]["field"] == "inheritance")
-    match, diffs = compare(_sample(), _sample(hit_at_grace_end=False))
-    check("compare: bool difference detected", not match and diffs[0]["field"] == "hit_at_grace_end")
-    events_b = dict(_sample()["events"], baby_death_sec=302.6)
-    match, diffs = compare(_sample(), _sample(events=events_b))
-    check("compare: nested event difference detected", not match and diffs[0]["field"] == "events.baby_death_sec")
-    match, diffs = compare(_sample(), _sample("error", error_message="boom"))
-    check("compare: error run never counts as reproduced", not match and "not usable" in diffs[0]["note"])
-    match, _ = compare(_sample(), None)
-    check("compare: missing result fails", not match)
-    check("compare: None vs 0.0 is a difference", not _values_match(None, 0.0))
+    def check_invalid(name, data, must_mention=None):
+        problems = validate(data)
+        ok = bool(problems) and (must_mention is None or any(must_mention in p for p in problems))
+        check(name, ok, expected="problems mentioning %r" % (must_mention or "anything"), actual=problems)
+
+    def diff_fields(a, b):
+        match, diffs = compare(a, b)
+        return match, [d["field"] for d in diffs], diffs
+
+    def check_diff(name, a, b, expected_fields):
+        """compare(a, b) must report exactly expected_fields (empty list = must match)."""
+        match, fields, diffs = diff_fields(a, b)
+        ok = fields == list(expected_fields) and match == (not expected_fields)
+        check(name, ok, expected={"match": not expected_fields, "fields": list(expected_fields)},
+              actual={"match": match, "fields": fields, "diffs": diffs[:5]})
+
+    # --- schema / compare consistency (prevents the "field compared but never required" gap) ---
+    sample = _sample()
+    unresolved = [f for f in COMPARE_FIELDS if _get(sample, f) is _MISSING]
+    check("every COMPARE_FIELDS path exists in a complete sample", not unresolved, expected=[], actual=unresolved)
+    top_level = {f.split(".")[0] for f in COMPARE_FIELDS}
+    not_required = sorted(top_level - set(REQUIRED))
+    check("every compared top-level field is required by the schema", not not_required,
+          expected=[], actual=not_required)
+
+    # --- validate ---
+    check_valid("valid game_over", _sample())
+    check_valid("valid timeout without transition", _sample("timeout", **NO_TRANSITION))
+    check_invalid("no transition but transition value -> invalid",
+                  _sample("timeout", **dict(NO_TRANSITION, nearby_enemies_at_transition=3)), "nearby_enemies_at_transition")
+    check_invalid("no transition but grace observed -> invalid",
+                  _sample("timeout", **dict(NO_TRANSITION, grace_end_observed_sec=5.0,
+                                            grace_end_observed_via="invincibility_zero")), "grace_end_observed_sec")
+    check_invalid("game_over without first damage -> invalid",
+                  _sample(time_to_first_baby_damage_sec=None, first_baby_damage_amount=None), "time_to_first_baby_damage_sec")
+    check_invalid("game_over without observed grace end -> invalid",
+                  _sample(grace_end_observed_sec=None, grace_end_observed_via=None), "grace_end_observed_sec")
+    check_invalid("game_over without hit_at_grace_end -> invalid", _sample(hit_at_grace_end=None), "hit_at_grace_end")
+    check_invalid("game_over without transition -> invalid", _sample(**NO_TRANSITION), "transition")
+    check_valid("first damage 0 is allowed (not confused with null)", _sample(time_to_first_baby_damage_sec=0.0))
+    check_valid("timeout after transition, never hit: hit_at_grace_end false ok",
+                _sample("timeout", time_to_first_baby_damage_sec=None, first_baby_damage_amount=None,
+                        grace_end_observed_sec=301.5, grace_end_observed_via="invincibility_zero",
+                        hit_at_grace_end=False))
+    check_invalid("hit_at_grace_end true without hit -> invalid",
+                  _sample("timeout", time_to_first_baby_damage_sec=None, first_baby_damage_amount=None,
+                          hit_at_grace_end=True), "hit_at_grace_end")
+    check_invalid("observed much earlier than expected -> invalid", _sample(grace_end_observed_sec=300.0), "earlier")
+    check_invalid("observed time without method -> invalid", _sample(grace_end_observed_via=None), "both set")
+    check_invalid("unknown observation method -> invalid", _sample(grace_end_observed_via="guess"), "grace_end_observed_via")
+    check_invalid("damage amount without first-hit time -> invalid",
+                  _sample("timeout", time_to_first_baby_damage_sec=None, hit_at_grace_end=False), "first_baby_damage_amount")
+    check_invalid("hit_at_grace_end must be bool", _sample(hit_at_grace_end=1), "hit_at_grace_end")
+    check_invalid("process_delta_fixed must be bool", _sample(process_delta_fixed="yes"), "process_delta_fixed")
+    check_invalid("weapons must be object", _sample(weapons=[]), "weapons")
+    check_invalid("weapons item needs id+level",
+                  _sample(weapons={"parent": [{"id": "p_shot"}], "baby": [{"id": "b_shot", "level": 1}]}), "weapons")
+    check_invalid("weapons null on success -> invalid", _sample(weapons=None), "weapons")
+    check_invalid("events missing -> invalid", {k: v for k, v in _sample().items() if k != "events"}, "events")
+    check_invalid("events key missing -> invalid",
+                  _sample(events={"parent_down_sec": 1.0, "control_transfer_sec": 2.0, "first_baby_damage_sec": 3.0}),
+                  "baby_death_sec")
+    check_invalid("frames null on success -> invalid", _sample(frames=None), "frames")
+    for field in ("nearby_enemies_at_parent_down", "nearby_enemies_at_grace_end",
+                  "baby_max_hp_at_transition", "first_baby_damage_amount"):
+        check_invalid("missing %s -> invalid" % field, {k: v for k, v in _sample().items() if k != field}, field)
+    check_invalid("schema v1 rejected", _sample(schema_version=1), "schema_version")
+    check_valid("valid error run", _sample("error", error_message="boom"))
+    check_invalid("error without message -> invalid", _sample("error"), "error_message")
+    check_invalid("unknown reason -> invalid", _sample("crash"), "termination_reason")
+    check_invalid("missing field -> invalid", {k: v for k, v in _sample().items() if k != "kills"}, "kills")
+    check_invalid("string kills -> invalid", _sample(kills="120"), "kills")
+    check_invalid("bool kills -> invalid", _sample(kills=True), "kills")
+    check_valid("integral float level accepted", _sample(final_level=9.0))
+    check_invalid("negative time invalid", _sample(time_to_first_baby_damage_sec=-0.1), ">= 0")
+    check_invalid("total mismatch invalid", _sample(total_survival_sec=999.0), "total_survival_sec")
+    check_invalid("error_message on success invalid", _sample(error_message="x"), "error_message")
+
+    # --- compare (exact sets of differing fields) ---
+    check_diff("compare: identical runs match", _sample(), _sample(), [])
+    check_diff("compare: metadata differences ignored", _sample(),
+               _sample(run_id="other", git_commit="abc", godot_version="4.7.3",
+                       process_delta={"samples": 3, "skipped": 0, "min": 0.02, "max": 0.03}, fixed_fps=30), [])
+    check_diff("compare: 0.001 s snapping noise tolerated", _sample(),
+               _sample(parent_survival_sec=300.001, total_survival_sec=302.501), [])
+    check_diff("compare: one-frame (1/60 s) difference detected", _sample(),
+               _sample(parent_survival_sec=300.017, total_survival_sec=302.517),
+               ["parent_survival_sec", "total_survival_sec"])
+    check_diff("compare: slow-motion frame (1/240 s) difference detected", _sample(),
+               _sample(events=dict(_sample()["events"], parent_down_sec=299.7042)), ["events.parent_down_sec"])
+    check_diff("compare: integer difference detected", _sample(), _sample(kills=121), ["kills"])
+    check_diff("compare: weapon list difference detected", _sample(),
+               _sample(weapons={"parent": [{"id": "p_shot", "level": 3}], "baby": [{"id": "b_shot", "level": 1}]}),
+               ["weapons"])
+    check_diff("compare: inheritance difference detected", _sample(), _sample(inheritance="단단한 품"), ["inheritance"])
+    check_diff("compare: bool difference detected", _sample(), _sample(hit_at_grace_end=False), ["hit_at_grace_end"])
+    check_diff("compare: nested event difference detected", _sample(),
+               _sample(events=dict(_sample()["events"], baby_death_sec=302.6)), ["events.baby_death_sec"])
+    check_diff("compare: nearby-enemy count difference detected", _sample(),
+               _sample(nearby_enemies_at_grace_end=16), ["nearby_enemies_at_grace_end"])
+    check("compare: bool True is not int 1", not _values_match(True, 1), expected=False, actual=_values_match(True, 1))
+    check("compare: bool False is not int 0", not _values_match(False, 0), expected=False, actual=_values_match(False, 0))
+    check("compare: None vs 0.0 is a difference", not _values_match(None, 0.0),
+          expected=False, actual=_values_match(None, 0.0))
+    check("compare: field missing on both sides is a difference (never silently passes)",
+          not _values_match(_MISSING, _MISSING), expected=False, actual=_values_match(_MISSING, _MISSING))
+    match, fields, diffs = diff_fields(_sample(), _sample("error", error_message="boom"))
+    check("compare: error run never counts as reproduced", (not match) and fields == ["(run B)"]
+          and "not usable" in diffs[0]["note"], expected="(run B) not usable", actual=diffs)
+    match, fields, _ = diff_fields(_sample(), None)
+    check("compare: missing result fails", (not match) and fields == ["(run B)"], expected=["(run B)"], actual=fields)
+
+    # --- real v2 bot output (Godot 4.7.2, seed 1, captured locally) ---
+    fixture, err = _load_json(FIXTURE)
+    check("fixture: real bot JSON loads", fixture is not None, expected="loaded", actual=err)
+    if fixture is not None:
+        check_valid("fixture: real bot JSON validates", fixture)
+        check_diff("fixture: real bot JSON matches itself", fixture, json.loads(json.dumps(fixture)), [])
+        moved = json.loads(json.dumps(fixture))
+        moved["events"]["baby_death_sec"] = round(moved["events"]["baby_death_sec"] + 1.0 / 60.0, 3)
+        check_diff("fixture: one-frame shift of a real event detected", fixture, moved, ["events.baby_death_sec"])
 
     # --- finalize / aggregate ---
     with tempfile.TemporaryDirectory() as tmp:
@@ -606,57 +717,74 @@ def selftest():
 
         jp, lp = write("ok", _sample(), "RUN parent=300s\n")
         data, ok = finalize(jp, lp, 0, 1, require_fixed_delta=True)
-        check("finalize keeps valid game_over", ok and data["termination_reason"] == "game_over")
+        check("finalize keeps valid game_over", ok and data["termination_reason"] == "game_over",
+              expected="game_over", actual=(ok, data.get("termination_reason"), data.get("error_message")))
 
         jp, lp = write("missing", None, "segfault\n")
         data, ok = finalize(jp, lp, 139, 2, "r2")
         check("finalize: missing JSON -> error stub written", (not ok) and data["termination_reason"] == "error"
-              and os.path.exists(jp) and data["seed"] == 2)
+              and os.path.exists(jp) and data["seed"] == 2, expected="error stub", actual=data.get("error_message"))
 
         jp, lp = write("scripterr", _sample(seed=3), "SCRIPT ERROR: Invalid get index\n")
         data, ok = finalize(jp, lp, 0, 3)
         check("finalize: SCRIPT ERROR in log -> error", (not ok) and data["termination_reason"] == "error"
-              and data["bot_reported_termination"] == "game_over")
+              and data.get("bot_reported_termination") == "game_over", expected="error",
+              actual=data.get("termination_reason"))
 
         jp, lp = write("killed", _sample(seed=4), "")
         data, ok = finalize(jp, lp, 124, 4)
-        check("finalize: CI timeout -> error", (not ok) and data["termination_reason"] == "error")
+        check("finalize: CI timeout -> error", (not ok) and data["termination_reason"] == "error",
+              expected="error", actual=data.get("termination_reason"))
 
         jp, lp = write("badschema", {"schema_version": 2}, "")
         data, ok = finalize(jp, lp, 0, 5)
-        check("finalize: bad schema -> error stub with raw", (not ok) and "raw_result" in data)
+        check("finalize: bad schema -> error stub with raw", (not ok) and "raw_result" in data,
+              expected="raw_result present", actual=sorted(data))
 
         jp, lp = write("soft", _sample(seed=6), "ERROR: some engine warning\n")
         data, ok = finalize(jp, lp, 0, 6)
-        check("finalize: plain ERROR line is a warning only", ok and data["finalize"]["log_warnings"])
+        check("finalize: plain ERROR line is a warning only", ok and bool(data["finalize"]["log_warnings"]),
+              expected="ok with warning", actual=(ok, data.get("error_message")))
 
         jp, lp = write("notfixed", _sample(seed=8, process_delta_fixed=False), "")
         data, ok = finalize(jp, lp, 0, 8, require_fixed_delta=True)
         check("finalize: --require-fixed-delta rejects unfixed frame interval",
-              (not ok) and data["termination_reason"] == "error")
+              (not ok) and data["termination_reason"] == "error", expected="error",
+              actual=data.get("termination_reason"))
 
         jp, lp = write("timeout", _sample("timeout", seed=7, **NO_TRANSITION), "")
-        finalize(jp, lp, 0, 7)
+        data, ok = finalize(jp, lp, 0, 7)
+        check("finalize: timeout without transition stays ok", ok, expected=True,
+              actual=(ok, data.get("error_message")))
 
         summary, passed = aggregate(tmp, expected=9)
-        check("aggregate counts total", summary["total_runs"] == 8)
-        check("aggregate counts failures", summary["failed_runs"] == 5)
-        check("aggregate counts missing", summary["missing_runs"] == 1)
-        check("aggregate fails when failures exist", passed is False)
-        check("aggregate timeout ratio", summary["timeout_ratio"] == round(1 / 3, 3))
-        check("aggregate baby <= 2s ratio", summary["baby_survival_le_2s_ratio"] == 0.0)
-        check("aggregate hit_at_grace_end ratio", summary["hit_at_grace_end_ratio"] == 1.0)
+        check("aggregate counts total", summary["total_runs"] == 8, expected=8, actual=summary["total_runs"])
+        check("aggregate counts failures", summary["failed_runs"] == 5, expected=5, actual=summary["failed_runs"])
+        check("aggregate counts missing", summary["missing_runs"] == 1, expected=1, actual=summary["missing_runs"])
+        check("aggregate fails when failures exist", passed is False, expected=False, actual=passed)
+        check("aggregate timeout ratio", summary["timeout_ratio"] == round(1 / 3, 3),
+              expected=round(1 / 3, 3), actual=summary["timeout_ratio"])
+        check("aggregate baby <= 2s ratio", summary["baby_survival_le_2s_ratio"] == 0.0,
+              expected=0.0, actual=summary["baby_survival_le_2s_ratio"])
+        check("aggregate hit_at_grace_end ratio", summary["hit_at_grace_end_ratio"] == 1.0,
+              expected=1.0, actual=summary["hit_at_grace_end_ratio"])
         check("markdown renders", "자동 플레이 봇" in summary_markdown(summary))
 
     with tempfile.TemporaryDirectory() as empty:
         summary, passed = aggregate(empty, expected=None)
-        check("aggregate with no JSON fails", passed is False and summary["total_runs"] == 0)
+        check("aggregate with no JSON fails", passed is False and summary["total_runs"] == 0,
+              expected=(False, 0), actual=(passed, summary["total_runs"]))
 
     text, missing = repro_markdown([{"seed": 1, "match": True, "diffs": []},
                                     {"seed": 2, "match": False, "diffs": [{"field": "kills", "a": 1, "b": 2, "note": ""}]}], 3)
-    check("repro markdown lists differing field and missing seed", "kills: 1 → 2" in text and missing == 1)
+    check("repro markdown lists differing field and missing seed", "kills: 1 → 2" in text and missing == 1,
+          expected=("kills: 1 → 2", 1), actual=(text, missing))
 
     print("SELFTEST %s (%d failures)" % ("OK" if not failures else "FAILED", len(failures)))
+    if failures:
+        print("Failed checks:")
+        for name in failures:
+            print("  - " + name)
     return 0 if not failures else 1
 
 
