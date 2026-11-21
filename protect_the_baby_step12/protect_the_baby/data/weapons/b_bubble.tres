@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/weapon_data.gd" id="1_uju8e"]
+[ext_resource type="Script" path="res://scenes/weapons/bubble_weapon.gd" id="2_dd64j"]
+
+[resource]
+script = ExtResource("1_uju8e")
+id = "b_bubble"
+title = "비눗방울"
+owner = 1
+color = Color(0.55, 0.9, 1, 1)
+weapon_script = ExtResource("2_dd64j")
+descriptions = PackedStringArray("3.5초마다 비눗방울\n펑! 주변에 ×1.2", "피해 ×1.4, 더 넓게", "비눗방울 2개", "피해 ×1.7, 더 넓게", "비눗방울 3개\n피해 ×2.0")
+damage_factor = PackedFloat32Array(1.2, 1.4, 1.4, 1.7, 2)
+cooldown = PackedFloat32Array(3.5, 3.3, 3.1, 2.9, 2.6)
+count = PackedInt32Array(1, 1, 2, 2, 3)
+power = PackedFloat32Array(55, 62, 62, 70, 80)

@@ -1,0 +1,148 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/title.gd" id="1_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="2_bold"]
+[ext_resource type="Theme" path="res://assets/ui_theme.tres" id="9_theme"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_parent"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_baby"]
+
+[node name="Title" type="Control"]
+theme = ExtResource("9_theme")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.13, 0.17, 0.15, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TitleLabel" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.45, 1)
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 64
+text = "아기를 지켜라"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.87, 1)
+theme_override_font_sizes/font_size = 20
+text = "부모는 아이를 지키는 우산입니다.
+그리고 아기도 생각보다 강해요."
+horizontal_alignment = 1
+
+[node name="RecordLabel" type="Label" parent="Center/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
+theme_override_font_sizes/font_size = 17
+text = "아직 기록이 없어요."
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Center/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="ParentLabel" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "부모 선택"
+horizontal_alignment = 1
+
+[node name="ParentRow" type="HBoxContainer" parent="Center/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="DadButton" type="Button" parent="Center/VBox/ParentRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_parent")
+text = "아빠"
+
+[node name="MomButton" type="Button" parent="Center/VBox/ParentRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+toggle_mode = true
+button_group = SubResource("ButtonGroup_parent")
+text = "엄마"
+
+[node name="BabyLabel" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "아기 선택"
+horizontal_alignment = 1
+
+[node name="BabyRow" type="HBoxContainer" parent="Center/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="SonButton" type="Button" parent="Center/VBox/BabyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_baby")
+text = "아들"
+
+[node name="DaughterButton" type="Button" parent="Center/VBox/BabyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+toggle_mode = true
+button_group = SubResource("ButtonGroup_baby")
+text = "딸"
+
+[node name="Spacer2" type="Control" parent="Center/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="StartButton" type="Button" parent="Center/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 28
+text = "시작하기"
+
+[node name="HelpLabel" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.75, 0.72, 1)
+theme_override_font_sizes/font_size = 16
+text = "이동: WASD 또는 방향키   ·   공격: 자동"
+horizontal_alignment = 1

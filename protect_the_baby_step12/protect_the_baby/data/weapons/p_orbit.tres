@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/weapon_data.gd" id="1_6hf47"]
+[ext_resource type="Script" path="res://scenes/weapons/orbit_weapon.gd" id="2_1t1iq"]
+
+[resource]
+script = ExtResource("1_6hf47")
+id = "p_orbit"
+title = "지키는 별"
+color = Color(0.75, 0.6, 1, 1)
+weapon_script = ExtResource("2_1t1iq")
+descriptions = PackedStringArray("주위를 도는 별 1개\n닿는 적에게 ×0.35", "별 2개", "피해 ×0.45\n조금 더 넓게", "별 3개, 피해 ×0.5", "피해 ×0.6\n더 넓게 돌기")
+damage_factor = PackedFloat32Array(0.35, 0.35, 0.45, 0.5, 0.6)
+cooldown = PackedFloat32Array(1, 1, 1, 1, 1)
+count = PackedInt32Array(1, 2, 2, 3, 3)
+power = PackedFloat32Array(60, 65, 70, 75, 80)

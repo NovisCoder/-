@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "매연 구름"
+max_hp = 60.0
+move_speed = 50.0
+contact_damage = 20.0
+xp_reward = 4
+radius = 26.0
+color = Color(0.55, 0.56, 0.62, 1)
+shape = 1

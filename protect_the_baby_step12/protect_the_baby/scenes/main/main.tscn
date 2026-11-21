@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scenes/main/ground.gd" id="2_ground"]
+[ext_resource type="PackedScene" path="res://scenes/characters/parent.tscn" id="3_parent"]
+[ext_resource type="PackedScene" path="res://scenes/characters/baby.tscn" id="4_baby"]
+[ext_resource type="Script" path="res://scenes/systems/camera_controller.gd" id="5_camera"]
+[ext_resource type="Script" path="res://debug/debug_keys.gd" id="6_debug"]
+[ext_resource type="PackedScene" path="res://scenes/ui/debug_hud.tscn" id="7_hud"]
+[ext_resource type="Script" path="res://scenes/enemies/enemy_spawner.gd" id="8_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="9_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/cold_virus.tres" id="10_virus"]
+[ext_resource type="Script" path="res://scenes/systems/experience_system.gd" id="11_xp"]
+[ext_resource type="Script" path="res://scenes/systems/upgrade_manager.gd" id="12_up"]
+[ext_resource type="Resource" path="res://data/balance/balance_config.tres" id="13_cfg"]
+[ext_resource type="PackedScene" path="res://scenes/combat/xp_gem.tscn" id="14_gem"]
+[ext_resource type="PackedScene" path="res://scenes/ui/level_up_ui.tscn" id="15_lvui"]
+[ext_resource type="Script" path="res://scenes/systems/special_abilities.gd" id="16_special"]
+[ext_resource type="Resource" path="res://data/waves/spawn_table.tres" id="17_table"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="18_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/grief_popup.tscn" id="19_grief"]
+[ext_resource type="PackedScene" path="res://scenes/ui/transition_effect.tscn" id="20_fx"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Ground" type="Node2D" parent="."]
+z_index = -10
+script = ExtResource("2_ground")
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Parent" parent="World" instance=ExtResource("3_parent")]
+
+[node name="Baby" parent="World" instance=ExtResource("4_baby")]
+position = Vector2(-50, 30)
+
+[node name="Enemies" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Projectiles" type="Node2D" parent="World" groups=["projectile_container"]]
+
+[node name="Pickups" type="Node2D" parent="World" groups=["pickup_container"]]
+
+[node name="CameraController" type="Camera2D" parent="."]
+script = ExtResource("5_camera")
+
+[node name="EnemySpawner" type="Node" parent="." node_paths=PackedStringArray("enemies_container")]
+script = ExtResource("8_spawner")
+enemy_scene = ExtResource("9_enemy")
+spawn_table = ExtResource("17_table")
+enemy_data = ExtResource("10_virus")
+enemies_container = NodePath("../World/Enemies")
+
+[node name="DebugKeys" type="Node" parent="." node_paths=PackedStringArray("spawner")]
+script = ExtResource("6_debug")
+spawner = NodePath("../EnemySpawner")
+
+[node name="Hud" parent="." instance=ExtResource("18_hud")]
+
+[node name="DebugHud" parent="." node_paths=PackedStringArray("spawner") instance=ExtResource("7_hud")]
+spawner = NodePath("../EnemySpawner")
+
+[node name="ExperienceSystem" type="Node" parent="." node_paths=PackedStringArray("upgrade_manager")]
+script = ExtResource("11_xp")
+config = ExtResource("13_cfg")
+gem_scene = ExtResource("14_gem")
+upgrade_manager = NodePath("../UpgradeManager")
+
+[node name="UpgradeManager" type="Node" parent="." node_paths=PackedStringArray("level_up_ui", "grief_popup")]
+script = ExtResource("12_up")
+config = ExtResource("13_cfg")
+level_up_ui = NodePath("../LevelUpUI")
+grief_popup = NodePath("../GriefPopup")
+
+[node name="SpecialAbilities" type="Node" parent="."]
+script = ExtResource("16_special")
+config = ExtResource("13_cfg")
+
+[node name="LevelUpUI" parent="." instance=ExtResource("15_lvui")]
+
+[node name="GriefPopup" parent="." instance=ExtResource("19_grief")]
+
+[node name="TransitionEffect" parent="." node_paths=PackedStringArray("camera") instance=ExtResource("20_fx")]
+camera = NodePath("../CameraController")
