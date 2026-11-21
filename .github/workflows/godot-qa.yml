@@ -1,0 +1,38 @@
+name: Godot project QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'protect_the_baby_step12/protect_the_baby/**'
+      - '.github/workflows/godot-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT_DIR: protect_the_baby_step12/protect_the_baby
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install matching Godot version
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: false
+
+      - name: Show Godot version
+        run: godot --version
+
+      - name: Import Godot resources
+        run: godot --headless --path "$PROJECT_DIR" --editor --import --quit
+
+      - name: Validate Godot scripts and scenes
+        run: godot --headless --path "$PROJECT_DIR" --editor --quit --verbose
