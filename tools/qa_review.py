@@ -3,23 +3,116 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = ROOT / "protect_the_baby_step12" / "protect_the_baby"
+PROJECT_REL = "game"
+PROJECT = ROOT / PROJECT_REL
 SUMMARY = Path(os.environ.get("GITHUB_STEP_SUMMARY", "/tmp/game-director-summary.md"))
 RULES = (ROOT / "QA_RULES.md").read_text(encoding="utf-8")
 MAX_CHARS = 110000
 MAX_FILE_CHARS = 9000
 
+# 로그·요약·예외 메시지에 비밀값이 새지 않도록 가리는 패턴
+SECRET_ENV_NAMES = ("OPENAI_API_KEY", "GH_TOKEN", "GITHUB_TOKEN")
+SECRET_PATTERNS = (
+    re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{16,}"),
+    re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{8,}"),
+)
+
+
+def redact(text):
+    """Remove secret values from any text before it reaches logs, summaries or issues."""
+    text = str(text)
+    for name in SECRET_ENV_NAMES:
+        value = os.environ.get(name, "")
+        if len(value) >= 8:
+            text = text.replace(value, "[REDACTED]")
+    for pattern in SECRET_PATTERNS:
+        text = pattern.sub(lambda m: (m.group(1) if m.groups() else "") + "[REDACTED]", text)
+    return text
+
+
+class ApiError(RuntimeError):
+    """HTTP error from OpenAI or GitHub with a classified, secret-free diagnosis."""
+
 
 def append(message):
     SUMMARY.parent.mkdir(parents=True, exist_ok=True)
     with SUMMARY.open("a", encoding="utf-8") as f:
-        f.write(message + "\n")
+        f.write(redact(message) + "\n")
+
+
+def describe_http_error(service, error):
+    """Build a diagnosis for an HTTPError without exposing request headers or keys."""
+    status = error.code
+    try:
+        raw = error.read().decode("utf-8", errors="replace")
+    except OSError:
+        raw = ""
+    err_type = err_code = err_msg = ""
+    try:
+        err = json.loads(raw).get("error", {}) if raw else {}
+        if isinstance(err, dict):
+            err_type = str(err.get("type") or "")
+            err_code = str(err.get("code") or "")
+            err_msg = str(err.get("message") or "")
+        elif isinstance(err, str):
+            err_msg = err
+    except (ValueError, AttributeError):
+        err_msg = raw[:300]
+    if not err_msg and raw:
+        err_msg = raw[:300]
+
+    headers = error.headers or {}
+    info = {
+        "request_id": headers.get("x-request-id", ""),
+        "retry_after": headers.get("retry-after", ""),
+        "remaining_requests": headers.get("x-ratelimit-remaining-requests", ""),
+        "remaining_tokens": headers.get("x-ratelimit-remaining-tokens", ""),
+        "reset_requests": headers.get("x-ratelimit-reset-requests", ""),
+        "reset_tokens": headers.get("x-ratelimit-reset-tokens", ""),
+    }
+
+    if status == 429 and service == "OpenAI":
+        if err_code == "insufficient_quota" or err_type == "insufficient_quota":
+            kind = ("QUOTA_EXHAUSTED — 크레딧/결제 한도 소진. 재시도로 해결되지 않음. "
+                    "OpenAI 콘솔의 Billing·Usage limit 확인 필요")
+        elif err_code == "rate_limit_exceeded" or "rate limit" in err_msg.lower():
+            if info["remaining_tokens"] == "0":
+                kind = "RATE_LIMIT_TOKENS — 분당 토큰(TPM) 한도 초과. 입력 크기(MAX_CHARS) 축소 또는 잠시 후 재실행"
+            elif info["remaining_requests"] == "0":
+                kind = "RATE_LIMIT_REQUESTS — 분당 요청(RPM) 한도 초과. 잠시 후 재실행"
+            else:
+                kind = "RATE_LIMIT — 속도 제한 초과(RPM/TPM 미확인). 잠시 후 재실행"
+        else:
+            kind = "429_UNCLASSIFIED — 응답 본문으로 원인을 구분하지 못함 (type/code 확인)"
+    elif status == 401:
+        kind = "AUTH — API 키/토큰이 잘못되었거나 만료됨 (값은 출력하지 않음)"
+    elif status == 403:
+        kind = "FORBIDDEN — 권한 부족 (모델 접근 권한 또는 issues: write 권한 확인)"
+    elif status == 404:
+        kind = "NOT_FOUND — 엔드포인트/모델 이름/저장소 확인"
+    elif 500 <= status < 600:
+        kind = "SERVER_ERROR — 서비스 측 일시 오류. 잠시 후 재실행"
+    else:
+        kind = "HTTP_" + str(status)
+
+    lines = [service + " HTTP " + str(status) + ": " + kind]
+    if err_type or err_code:
+        lines.append("error.type=" + (err_type or "-") + ", error.code=" + (err_code or "-"))
+    if err_msg:
+        lines.append("message: " + err_msg[:300])
+    extras = ", ".join(k + "=" + v for k, v in info.items() if v)
+    if extras:
+        lines.append("headers: " + extras)
+    return redact("\n".join(lines))
 
 
 def request_json(url, payload=None, token=None, method=None):
@@ -34,8 +127,12 @@ def request_json(url, payload=None, token=None, method=None):
         headers=headers,
         method=method or ("POST" if payload is not None else "GET"),
     )
-    with urllib.request.urlopen(req, timeout=110) as resp:
-        return json.load(resp)
+    service = "OpenAI" if "api.openai.com" in url else "GitHub"
+    try:
+        with urllib.request.urlopen(req, timeout=110) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as error:
+        raise ApiError(describe_http_error(service, error)) from None
 
 
 def source_material():
@@ -66,17 +163,31 @@ def source_material():
     return "\n\n".join(blocks), len(paths), included
 
 
-def diff_summary():
-    base = os.environ.get("BEFORE_SHA", "")
-    head = os.environ.get("GITHUB_SHA", "HEAD")
-    if not base or set(base) == {"0"}:
-        return "비교 기준 커밋 없음"
+def previous_tag(head):
+    """For a version-tag run, find the previous tag to compare against."""
     result = subprocess.run(
-        ["git", "diff", "--stat", base, head, "--",
-         "protect_the_baby_step12/protect_the_baby"],
+        ["git", "describe", "--tags", "--abbrev=0", head + "^"],
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
-    return result.stdout[:5000] if result.returncode == 0 else "비교 정보 없음"
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def diff_summary():
+    base = os.environ.get("BASE_REF", "") or os.environ.get("BEFORE_SHA", "")
+    head = os.environ.get("GITHUB_SHA", "HEAD")
+    label = base
+    if not base or set(base) == {"0"}:
+        base = previous_tag(head) if os.environ.get("GITHUB_REF_TYPE") == "tag" else ""
+        label = "이전 태그 " + base if base else ""
+    if not base:
+        return "비교 기준 커밋 없음"
+    result = subprocess.run(
+        ["git", "diff", "--stat", base, head, "--", PROJECT_REL],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        return "비교 정보 없음"
+    return "비교 기준: " + label + "\n" + result.stdout[:5000]
 
 
 def openai_review(source, total, included):
@@ -160,7 +271,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, urllib.error.URLError, ValueError) as error:
-        append("\n### 검수 실패\n" + type(error).__name__ + ": " + str(error)[:350])
-        print("Review failed:", type(error).__name__, str(error)[:350], file=sys.stderr)
+    except (RuntimeError, urllib.error.URLError, ValueError, OSError) as error:
+        detail = redact(type(error).__name__ + ": " + str(error))[:1200]
+        append("\n### 검수 실패\n```\n" + detail + "\n```")
+        print("Review failed:", detail, file=sys.stderr)
         sys.exit(1)

@@ -1,14 +1,18 @@
 name: Game Director Review
 
+# AI 게임 디렉터 평가. 수동 실행 또는 버전 태그(v*) push 때만 실행합니다.
+# Godot 기본 QA(godot-qa.yml)와 분리된 워크플로이므로 이 평가가 실패해도
+# Pull Request의 Godot QA 결과를 막지 않습니다.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'protect_the_baby_step12/protect_the_baby/**'
-      - 'QA_RULES.md'
-      - 'tools/qa_review.py'
-      - '.github/workflows/game-ai-review.yml'
   workflow_dispatch:
+    inputs:
+      base_ref:
+        description: '비교 기준 커밋/태그 (비우면 이전 태그 또는 비교 없음)'
+        type: string
+        default: ''
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: read
@@ -34,4 +38,5 @@ jobs:
           OPENAI_MODEL: gpt-4.1-mini
           GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
+          BASE_REF: ${{ inputs.base_ref }}
         run: python3 tools/qa_review.py

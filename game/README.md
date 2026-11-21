@@ -1,10 +1,10 @@
 # 아기를 지켜라 — 개발 기록 (README)
 
-> 평가용 자료는 **`GAME_DESIGN.md`** (게임 설계·현재 상태)와 **`CHANGELOG.md`** (이번 버전 변경 사항)를 먼저 보세요.
+> 평가용 자료는 저장소 루트의 **`docs/GDD.md`** (게임 설계·현재 상태, 예전 `GAME_DESIGN.md`)와 **`CHANGELOG.md`** (버전별 변경 사항)를 먼저 보세요.
 > 이 README 는 단계별 개발 기록이며, 최신 내용이 위에 있습니다.
 >
 > 여는 방법: Godot 4.7.2 프로젝트 관리자 → 가져오기 → `project.godot` 선택.
-> 자동 테스트: `tests/` 폴더 (`GAME_DESIGN.md` 8장).
+> 자동 테스트: `tests/` 폴더 (`docs/GDD.md` 8장).
 
 ---
 

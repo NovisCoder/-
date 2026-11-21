@@ -2,6 +2,13 @@
 
 표기: ✅ 구현됨(자동 테스트로 동작 확인) · 🔍 재미·밸런스 검증 필요 · 📝 기획 단계(미구현)
 
+## Unreleased — 개발 환경 정리 (게임 내용 변경 없음)
+
+- Godot 프로젝트 경로를 `protect_the_baby_v0.1.0/protect_the_baby/` → `game/` 으로 이동. 버전은 앞으로 Git 태그(`v*`)로 관리.
+- 기획서 `GAME_DESIGN.md` → `docs/GDD.md` 로 이동(내용 그대로, 단일 기준 문서). 아래 기록의 `GAME_DESIGN.md` 는 이 파일을 뜻합니다.
+- 중복되어 있던 `GAME_DESIGN.md`, `CHANGELOG.md` 사본(프로젝트 폴더 안) 삭제. 이 `CHANGELOG.md` 하나만 유지.
+- GitHub Actions: Godot QA가 Pull Request에서도 실행되고 `tests/test_step*.gd` 를 자동 실행. AI 게임 디렉터 평가는 수동 실행·버전 태그 때만 실행.
+
 ## v0.1.0 — 첫 평가용 빌드 (2026-11-21)
 
 처음 공개하는 버전이라, 기획서(설계 v1) 대비 **이 빌드에 들어간 기능 전체**와 **개발 중 바뀌거나 빠진 것**을 정리했습니다.
