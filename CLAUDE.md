@@ -49,6 +49,7 @@
   - CI: Actions → Godot project QA → Run workflow → `run_bot` 체크, `bot_seeds` (기본 1~10)
   - 재현성: 같은 화면에서 `run_repro` 체크, `repro_seeds` (기본 1,2,3) — 같은 시드 2회 실행 비교
   - 게임 코드에서 실제 시계(`Time.get_ticks_*`)로 게임 동작을 정하거나, 연출에 전역 난수를 쓰지 않습니다 (시드 재현성)
+- AI 평가(`tools/qa_review.py`): 테스트 `python3 -m unittest discover -s tools -p "test_qa_review.py"`, 비용 없이 입력 확인 `python3 tools/qa_review.py --dry-run --base <커밋>`. 실제 유료 API 호출은 사용자 승인 후에만.
 - 처음 실행 전 한 번: `<godot> --headless --path game --editor --import --quit`
 - 기존 테스트는 FAIL이 있어도 종료 코드 0이므로, 결과는 반드시 출력의 `PASS`/`FAIL` 줄로 판단합니다.
 - 테스트를 실행하지 못했으면 통과했다고 보고하지 않습니다. "미검증"으로 표시합니다.
