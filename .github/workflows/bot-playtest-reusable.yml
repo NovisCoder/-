@@ -1,0 +1,113 @@
+name: Bot playtest (reusable)
+
+# AI 게임 디렉터 평가가 같은 커밋의 봇 측정 결과를 찾지 못했을 때 호출하는 측정 워크플로입니다.
+# 기존 봇 스키마(v2)와 tools/bot_metrics.py 를 그대로 쓰고, 결과를 `bot-playtest-results`
+# artifact(시드별 JSON + bot-summary.json)로 올립니다. 기본 Godot QA(godot-qa.yml)와는 별개입니다.
+on:
+  workflow_call:
+    inputs:
+      seeds:
+        description: 'JSON 배열 시드 목록, 예: [1,2,3]'
+        type: string
+        default: '[1,2,3]'
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_DIR: game
+  GODOT_VERSION: '4.7.2'
+  BOT_FIXED_FPS: '60'
+
+jobs:
+  bot-run:
+    name: Bot playtest — seed ${{ matrix.seed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds) }}
+    env:
+      SEED: ${{ matrix.seed }}
+      BOT_OUT: ${{ github.workspace }}/bot-results/seed-${{ matrix.seed }}.json
+      BOT_LOG: ${{ github.workspace }}/bot-results/seed-${{ matrix.seed }}.log
+      BOT_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-review-seed-${{ matrix.seed }}
+      GIT_COMMIT: ${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install matching Godot version
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import Godot resources
+        run: godot --headless --path "$PROJECT_DIR" --editor --import --quit
+
+      - name: Run bot
+        id: run
+        shell: bash
+        run: |
+          mkdir -p "$(dirname "$BOT_OUT")"
+          set +e
+          timeout --kill-after=10 1200 godot --headless --fixed-fps "$BOT_FIXED_FPS" --path "$PROJECT_DIR" \
+            -s res://tests/bot_playthrough.gd > "$BOT_LOG" 2>&1
+          code=$?
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          grep -E '^RUN|BOT_' "$BOT_LOG" || echo "(RUN/BOT 줄 없음)"
+
+      - name: Finalize and validate result JSON
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/bot_metrics.py finalize --json "$BOT_OUT" --log "$BOT_LOG" \
+            --exit-code "${{ steps.run.outputs.exit_code || 1 }}" --seed "$SEED" --run-id "$BOT_RUN_ID" \
+            --require-fixed-delta
+
+      - name: Upload run result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-seed-${{ matrix.seed }}
+          path: bot-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  bot-aggregate:
+    name: Bot playtest — aggregate
+    needs: bot-run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download run results
+        continue-on-error: true  # 결과가 없으면 아래 집계가 "누락"으로 실패 처리
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bot-seed-*
+          path: bot-results
+          merge-multiple: true
+
+      - name: Validate and aggregate
+        shell: bash
+        run: |
+          mkdir -p bot-results
+          count=$(python3 -c "import json,sys; print(len(json.loads(sys.argv[1])))" '${{ inputs.seeds }}')
+          python3 tools/bot_metrics.py aggregate --dir bot-results --expected "$count" --out bot-results/bot-summary.json
+
+      - name: Upload combined results (reused by later reviews of the same commit)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-playtest-results
+          path: bot-results/
+          if-no-files-found: warn
+          retention-days: 30
