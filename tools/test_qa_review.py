@@ -30,7 +30,7 @@ class FakeHttp:
         self.usage = usage or {"input_tokens": 1234, "output_tokens": 567, "total_tokens": 1801}
 
     def __call__(self, url, payload=None, token=None, method=None):
-        self.calls.append({"url": url, "payload": payload})
+        self.calls.append({"url": url, "payload": payload, "method": method or ("POST" if payload is not None else "GET")})
         if "api.openai.com" in url:
             if self.openai_error:
                 raise self.openai_error
@@ -39,6 +39,8 @@ class FakeHttp:
             m = re.search(r"[?&]page=(\d+)", url)
             page = int(m.group(1)) if m else 1
             return self.issues[(page - 1) * 100: page * 100]
+        if method == "PATCH":
+            return {"html_url": "https://github.com/%s/issues/%s" % (REPO, url.rsplit("/", 1)[1])}
         if "/issues" in url:
             return {"html_url": "https://github.com/%s/issues/99" % REPO}
         raise AssertionError("unexpected url " + url)
@@ -47,23 +49,29 @@ class FakeHttp:
         return [c for c in self.calls if "api.openai.com" in c["url"]]
 
     def issue_creates(self):
-        return [c for c in self.calls if "/issues" in c["url"] and c["payload"] is not None]
+        return [c for c in self.calls if "/issues" in c["url"] and c["method"] == "POST"]
+
+    def issue_patches(self):
+        return [c for c in self.calls if "/issues" in c["url"] and c["method"] == "PATCH"]
 
 
 class FakeGit:
     """Answers the git commands qa_review uses from a scripted change set."""
 
-    def __init__(self, files=None, diff_size=200, base_exists=True, prev_tag=""):
+    def __init__(self, files=None, diff_size=200, base_exists=True, prev_tag="", has_parent=True):
         self.files = files if files is not None else [("M", "game/scenes/a.gd"), ("A", "game/data/b.tres")]
         self.diff_size = diff_size
         self.base_exists = base_exists
         self.prev_tag = prev_tag
+        self.has_parent = has_parent
         self.calls = []
 
     def __call__(self, args):
         self.calls.append(list(args))
         if args[:2] == ["rev-parse", "HEAD"]:
             return 0, HEAD + "\n"
+        if args[:2] == ["rev-parse", "--verify"] and args[-1] == HEAD + "^":
+            return (0, BASE + "\n") if self.has_parent else (1, "")
         if args[:2] == ["rev-parse", "--verify"]:
             return (0, "") if self.base_exists else (1, "")
         if args[0] == "describe":
@@ -100,7 +108,7 @@ def run(argv=None, e=None, http=None, git=None):
 class DuplicateGuard(unittest.TestCase):
     def test_existing_issue_skips_api_and_issue_creation(self):
         marker = "<!-- game-director-commit:%s -->" % HEAD
-        http = FakeHttp(issues=[{"body": marker, "html_url": "https://x/1"}])
+        http = FakeHttp(issues=[{"number": 1, "body": marker, "html_url": "https://x/1"}])
         code, summary, _, http, git = run(http=http)
         self.assertEqual(code, 0)
         self.assertEqual(http.openai_calls(), [])
@@ -121,12 +129,24 @@ class DuplicateGuard(unittest.TestCase):
         run(http=http)
         self.assertEqual(len(http.openai_calls()), 1)
 
-    def test_force_reviews_again_once(self):
+    def test_force_reviews_again_once_and_updates_existing_issue(self):
         marker = "<!-- game-director-commit:%s -->" % HEAD
-        http = FakeHttp(issues=[{"body": marker, "html_url": "https://x/1"}])
-        code, _, _, http, _ = run(["--force"], http=http)
+        http = FakeHttp(issues=[{"number": 7, "body": marker, "html_url": "https://x/7"}])
+        code, summary, _, http, _ = run(["--force"], http=http)
         self.assertEqual(code, 0)
         self.assertEqual(len(http.openai_calls()), 1)
+        self.assertEqual(http.issue_creates(), [], "force must not create a duplicate Issue")
+        patches = http.issue_patches()
+        self.assertEqual(len(patches), 1)
+        self.assertTrue(patches[0]["url"].endswith("/issues/7"))
+        self.assertIn(marker, patches[0]["payload"]["body"])
+        self.assertIn("기존 Issue 갱신", summary)
+
+    def test_new_commit_creates_issue_with_post_only(self):
+        code, summary, _, http, _ = run()
+        self.assertEqual(len(http.issue_creates()), 1)
+        self.assertEqual(http.issue_patches(), [])
+        self.assertIn("새 Issue", summary)
 
     def test_missing_github_token_refuses_api_call(self):
         http = FakeHttp()
@@ -169,12 +189,35 @@ class InputScope(unittest.TestCase):
         self.assertEqual(report["files_changed"], 1)
 
     def test_no_base_skips_without_sending_code(self):
+        # Root commit (no parent) and no BASE_REF/BEFORE_SHA/previous tag -> explicit skip
         for e in (env(BEFORE_SHA="0" * 40), env(BEFORE_SHA=""), env(BEFORE_SHA="", GITHUB_REF_TYPE="tag")):
-            code, summary, _, http, git = run(e=e, git=FakeGit(prev_tag=""))
+            code, summary, _, http, git = run(e=e, git=FakeGit(prev_tag="", has_parent=False))
             self.assertEqual(code, 0)
             self.assertEqual(http.openai_calls(), [])
             self.assertIn("비교 기준 없음", summary)
             self.assertIn("전체 코드를 대신 보내지 않습니다", summary)
+
+    def test_manual_run_with_empty_base_uses_parent_commit(self):
+        # workflow_dispatch with the default empty base_ref: BASE_REF="" and no push "before" SHA
+        for e in (env(BASE_REF="", BEFORE_SHA=""), env(BASE_REF="", BEFORE_SHA="0" * 40)):
+            code, _, stdout, http, git = run(e=e, git=FakeGit(has_parent=True))
+            self.assertEqual(code, 0)
+            self.assertEqual(len(http.openai_calls()), 1)
+            self.assertIn("직전 커밋", self.payload(http)["input"])
+            report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
+            self.assertEqual(report["base"], BASE)
+            self.assertTrue(any(c[-1] == HEAD + "^" for c in git.calls))
+
+    def test_tag_run_without_previous_tag_falls_back_to_parent(self):
+        _, _, _, http, _ = run(e=env(BEFORE_SHA="0" * 40, GITHUB_REF_TYPE="tag"), git=FakeGit(prev_tag=""))
+        self.assertIn("직전 커밋", self.payload(http)["input"])
+
+    def test_explicit_base_wins_over_parent(self):
+        _, _, stdout, _, git = run(["--dry-run"], env(BEFORE_SHA=""), git=FakeGit())
+        self.assertIn('"base_label": "직전 커밋', stdout)
+        _, _, stdout, _, git = run(["--dry-run", "--base", "c" * 40], env(BEFORE_SHA=""), git=FakeGit())
+        self.assertIn('"base": "%s"' % ("c" * 40), stdout)
+        self.assertFalse(any(c[-1] == HEAD + "^" for c in git.calls))
 
     def test_unknown_base_commit_skips(self):
         code, summary, _, http, _ = run(git=FakeGit(base_exists=False))
@@ -189,6 +232,36 @@ class InputScope(unittest.TestCase):
         code, summary, _, http, _ = run(git=FakeGit(files=[]))
         self.assertEqual(http.openai_calls(), [])
         self.assertIn("평가 대상 변경이 없습니다", summary)
+
+
+class PartialInputTransparency(unittest.TestCase):
+    def test_partial_input_lists_every_cut_file_and_limits(self):
+        files = [("M", "game/scenes/f%02d.gd" % i) for i in range(40)]
+        _, summary, stdout, http, _ = run(git=FakeGit(files=files, diff_size=20000))
+        report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
+        self.assertTrue(report["files_truncated"] and report["files_omitted"])
+        body = http.issue_creates()[0]["payload"]["body"]
+        self.assertIn("분석 한계", body)
+        self.assertIn("미검토", body)
+        for path in report["files_truncated"] + report["files_omitted"]:
+            self.assertIn("`%s`" % path, body)
+            self.assertIn(path, summary)
+        text = http.openai_calls()[0]["payload"]["input"]
+        self.assertIn("[목록] M %s" % report["files_omitted"][0], text)
+        self.assertIn("[일부] M %s" % report["files_truncated"][0], text)
+        self.assertIn("확정적으로 평가하지 말고 '미검토'", text)
+        self.assertIn("[일부]·[목록]", http.openai_calls()[0]["payload"]["instructions"])
+        p = http.openai_calls()[0]["payload"]
+        self.assertLessEqual(len(p["instructions"]) + len(p["input"]), 30000)
+
+    def test_full_input_says_everything_was_included(self):
+        _, _, _, http, _ = run()
+        body = http.issue_creates()[0]["payload"]["body"]
+        self.assertIn("모든 변경 파일의 diff 를 입력에 포함", body)
+        self.assertNotIn("분석 한계", body)
+        text = http.openai_calls()[0]["payload"]["input"]
+        self.assertIn("[전체] M game/scenes/a.gd", text)
+        self.assertNotIn("[목록]", text.split("변경 내용")[0])
 
 
 class DryRunAndUsage(unittest.TestCase):
