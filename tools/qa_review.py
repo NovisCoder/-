@@ -186,7 +186,9 @@ PLAN_INSTRUCTIONS = _COMMON + (
     "budget_change, paid_service, release)는 requires_user_approval=true 로 하라. 너의 분류는 권한이 아니며 별도로 재검증된다. "
     "응답 맨 끝에 ```json 블록 하나로 {\"task\": {task_id, area(위 12개 중 하나), problem_evidence, goal, priority(P0/P1/P2), "
     "player_experience, scope, out_of_scope, done_criteria[], verification[], prerequisites[], requires_user_approval(bool), "
-    "decision_category, submission}} 를 출력하라."
+    "decision_category, submission, allowed_paths[], forbidden_paths[]}} 를 출력하라. "
+    "allowed_paths 는 이 과제가 바꿀 저장소 상대 경로(폴더는 '/'로 끝냄, 예: game/scenes/ui/)를 가능한 좁게, "
+    "forbidden_paths 는 건드리면 안 되는 경로다. 범위를 정할 수 없으면 allowed_paths 를 빈 목록으로 두어라(자동 실행 안 됨)."
 )
 INSTRUCTIONS = REVIEW_INSTRUCTIONS  # default (review mode) — kept for callers that size the input
 MODES = ("review", "plan")

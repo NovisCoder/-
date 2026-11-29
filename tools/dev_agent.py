@@ -9,8 +9,14 @@ Takes the director's plan-mode task file (director-task.json) and runs, once and
   policy  -> category allowed, agent allowed (real agent: enabled + approved + budget set), run count
   execute -> task branch -> structured spec to the agent -> limits (time / cost / turns)
           -> REAL diff verification (protected / outside allowed / rule-sensitive / secrets / size)
-          -> project tests -> registry in_review -> commit on the task branch -> push -> draft PR request
-  record  -> redacted run log JSON (+ registry history on the task branch)
+          -> every configured quality gate + invariant files -> registry in_review -> commit on the task
+             branch -> push -> draft PR request
+  record  -> persistent ledger Issue per task (run_ledger.py) + redacted run log JSON
+             (+ registry history on the task branch)
+
+A file may change only if it matches the task's `allowed_paths` AND the project's allowed paths, and
+none of the task's `forbidden_paths` or the project's protected paths (added / modified / deleted /
+renamed alike). A task without a clear `allowed_paths` is never executed.
 
 Never: commit to the base branch, merge, auto-retry, print secrets. `execution_permitted` in the task
 file is ignored: only this module's own policy decides. Project-specific values (paths, test command,
@@ -35,6 +41,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import director  # noqa: E402  (task spec format + classification, AUTO-03)
+import run_ledger  # noqa: E402
 import task_registry  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -81,7 +88,7 @@ class AgentDisabled(RuntimeError):
 def load_config(path):
     with open(path, encoding="utf-8") as f:
         cfg = json.load(f)
-    for key in ("project", "tests", "intake", "paths", "limits", "execution"):
+    for key in ("project", "quality", "intake", "paths", "limits", "execution"):
         if not isinstance(cfg.get(key), dict):
             raise ValueError("설정 파일에 %s 항목 없음" % key)
     return cfg
@@ -112,8 +119,8 @@ class MockAgent:
     name = "mock"
     paid = False
 
-    def __init__(self, writes=None, deletes=None, cost_usd=0.0, turns=1, duration_sec=0, error=None):
-        self.writes, self.deletes = writes or {}, deletes or []
+    def __init__(self, writes=None, deletes=None, renames=None, cost_usd=0.0, turns=1, duration_sec=0, error=None):
+        self.writes, self.deletes, self.renames = writes or {}, deletes or [], renames or {}
         self.cost_usd, self.turns, self.duration_sec, self.error = cost_usd, turns, duration_sec, error
         self.calls = 0
 
@@ -128,6 +135,9 @@ class MockAgent:
                 f.write(content)
         for rel in self.deletes:
             os.remove(os.path.join(root, rel))
+        for old, new in self.renames.items():
+            os.makedirs(os.path.dirname(os.path.join(root, new)), exist_ok=True)
+            os.replace(os.path.join(root, old), os.path.join(root, new))
         return {"cost_usd": self.cost_usd, "turns": self.turns, "duration_sec": self.duration_sec}
 
 
@@ -177,6 +187,9 @@ class GitHubClient:
                 return r.status, json.loads(r.read().decode("utf-8") or "null")
         except urllib.error.HTTPError as error:
             return error.code, None
+
+    def ledger_store(self, label):
+        return run_ledger.IssueStore(self._req, label)
 
     def run_meta(self, run_id):
         code, data = self._req("/actions/runs/%s" % int(run_id))
@@ -233,7 +246,7 @@ def verify_source(record, meta, cfg, repo):
     commit = record.get("commit") if isinstance(record, dict) else None
     if not isinstance(commit, str) or not SHA_RE.match(commit):
         problems.append("과제 파일의 commit SHA 형식 오류: %r" % commit)
-    elif meta.get("head_sha") != commit:
+    elif meta.get("head_sha") != commit:  # also binds the downloaded artifact to the plan run's commit
         problems.append("커밋 SHA 불일치: 과제 %s / 실행 %s" % (commit[:12], str(meta.get("head_sha"))[:12]))
     return problems
 
@@ -255,9 +268,17 @@ def verify_record(record):
     return task
 
 
-def check_intake(task, record, meta, reg, cfg, root, github, prior_runs, clock):
+def check_intake(task, record, meta, reg, cfg, root, github, prior_runs, clock, ledger):
     intake, prefix, problems = cfg["intake"], cfg["paths"]["branch_prefix"], []
     tid = task["task_id"]
+    # persistent ledger (survives CI runner resets)
+    past = ledger.get(tid)
+    if past:
+        problems.append("실행 기록상 이미 실행된 과제 %s (상태 %s, %d회) → 다시 실행하지 않음" % (tid, past.get("status"), past["runs"]))
+        prior_runs = max(prior_runs, past["runs"])
+    active = [t for t in ledger.active() if t.lower() != tid.lower()]
+    if active:
+        problems.append("실행 기록상 진행 중인 과제: %s (한 번에 하나만)" % ", ".join(active))
     # stale
     commit = record["commit"]
     code, _ = sh(["git", "merge-base", "--is-ancestor", commit, "HEAD"], root)
@@ -336,22 +357,109 @@ def _match(path, patterns):
     return None
 
 
-def check_diff(root, cfg):
-    """Verify the REAL staged change. Returns (files, added_lines). Raises Stop on any violation."""
+_BROAD = ("", ".", "./", "/", "*", "**", "**/*", "*/")
+
+
+def _clean_rel(p):
+    """Normalized repo-relative path pattern, or None if unsafe / unclear."""
+    if not isinstance(p, str):
+        return None
+    q = p.strip().replace("\\", "/")
+    while q.startswith("./"):
+        q = q[2:]
+    if q in _BROAD or q.startswith("/") or re.match(r"^[A-Za-z]:", q) or ".." in q.split("/"):
+        return None
+    return q
+
+
+def _overlaps(task_pattern, project_pattern):
+    """True if some path can match both patterns (prefix 'dir/', exact file or glob)."""
+    a, b = task_pattern, project_pattern
+    if a.endswith("/") and b.endswith("/"):
+        return a.startswith(b) or b.startswith(a)
+    if b.endswith("/"):
+        return a.startswith(b)
+    if a.endswith("/"):
+        return b.startswith(a)
+    return a == b or fnmatch.fnmatch(a, b) or fnmatch.fnmatch(b, a)
+
+
+def task_scope(task):
+    """Machine-checkable scope from the task spec: (allowed, forbidden). Raises Stop if missing/unclear.
+
+    AUTO-03 specs without `allowed_paths` stay valid for the director, but are never executed here.
+    """
+    raw = task.get("allowed_paths")
+    if not isinstance(raw, list) or not raw:
+        raise Stop("rejected", "과제 명세에 allowed_paths 없음 → 변경 범위 불명확, 실행 차단")
+    allowed, problems = [], []
+    for p in raw:
+        q = _clean_rel(p)
+        if q is None:
+            problems.append("allowed_paths 항목이 불명확하거나 너무 넓음: %r" % p)
+        else:
+            allowed.append(q)
+    forbidden = []
+    raw_forbidden = task.get("forbidden_paths", [])
+    if not isinstance(raw_forbidden, list):
+        problems.append("forbidden_paths 는 목록이어야 함")
+        raw_forbidden = []
+    for p in raw_forbidden:
+        q = _clean_rel(p)
+        if q is None:
+            problems.append("forbidden_paths 항목이 불명확: %r" % p)
+        else:
+            forbidden.append(q)
+    if problems:
+        raise Stop("rejected", problems)
+    return allowed, forbidden
+
+
+def check_scope(task_allowed, cfg):
+    """The task's allowed paths must intersect the project's allowed paths, outside protected paths."""
+    project = cfg["paths"]["allowed"]
+    usable = [a for a in task_allowed if any(_overlaps(a, b) for b in project)]
+    if not usable:
+        raise Stop("rejected", "과제 allowed_paths %s 가 프로젝트 허용 경로 %s 와 겹치지 않음 → 실행 차단" % (task_allowed, project))
+    protected_only = [a for a in usable if _match(a.rstrip("/") + ("/x" if a.endswith("/") else ""), cfg["paths"]["protected"])]
+    if len(protected_only) == len(usable):
+        raise Stop("rejected", "과제 allowed_paths 가 보호 경로뿐임 → 실행 차단")
+    return usable
+
+
+def _staged_changes(root):
+    """[(kind, path)] for every staged path; a rename is listed as delete(old) + add(new)."""
+    out = git(root, "diff", "--cached", "--name-status", "--no-renames", "-z")
+    parts = [p for p in out.split("\0") if p != ""]
+    changes = []
+    for i in range(0, len(parts) - 1, 2):
+        changes.append((parts[i][:1], parts[i + 1]))
+    return changes
+
+
+def check_diff(root, cfg, task_allowed, task_forbidden):
+    """Verify the REAL staged change (added / modified / deleted / renamed / mode). Raises Stop."""
     paths, lim = cfg["paths"], cfg["limits"]
     git(root, "add", "-A")
-    files = [f for f in git(root, "diff", "--cached", "--name-only", "--no-renames").splitlines() if f.strip()]
+    changes = _staged_changes(root)
+    files = [p for _, p in changes]
     if not files:
         raise Stop("blocked", "에이전트가 변경한 파일이 없음")
+    kinds = {"A": "추가", "M": "수정", "D": "삭제", "T": "형식 변경"}
     violations, approval = [], []
-    for f in files:
+    for kind, f in changes:
+        label = "%s %s" % (kinds.get(kind, kind), f)
         hit = _match(f, paths["protected"])
         if hit:
-            violations.append("보호 경로 변경: %s (%s)" % (f, hit))
+            violations.append("보호 경로 %s (%s)" % (label, hit))
+        elif _match(f, task_forbidden):
+            violations.append("과제 금지 경로 %s" % label)
         elif not _match(f, paths["allowed"]):
-            violations.append("허용 범위 밖 변경: %s" % f)
+            violations.append("프로젝트 허용 범위 밖 %s" % label)
+        elif not _match(f, task_allowed):
+            violations.append("과제 허용 범위 밖 %s" % label)
         elif _match(f, paths["rule_sensitive"]):
-            approval.append("규칙 민감 경로 변경: %s → 규칙 변경 가능성, 사용자 승인 필요" % f)
+            approval.append("규칙 민감 경로 %s → 규칙 변경 가능성, 사용자 승인 필요" % label)
     if len(files) > lim["max_changed_files"]:
         violations.append("변경 파일 수 상한 초과: %d > %d" % (len(files), lim["max_changed_files"]))
     added, total = [], 0
@@ -377,16 +485,42 @@ def check_diff(root, cfg):
     return files, total
 
 
-def run_tests(root, cfg):
-    t = cfg["tests"]
-    code, out = sh(t["command"], root, timeout=t["timeout_sec"])
-    fails = [p for p in t.get("fail_patterns", []) if re.search(p, out)]
-    if code != 0 or fails:
-        raise Stop("blocked", ["테스트 실패 (종료 코드 %s, 패턴 %s)" % (code, fails or "-"), redact(out[-800:])])
-    return out
+def _file_state(path):
+    import hashlib
+    if not os.path.exists(path):
+        return "absent"
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
-def build_prompt(task, cfg, record):
+def run_quality_gates(root, cfg):
+    """Run every configured gate in order; all are required. Invariant files must be unchanged.
+
+    Returns [(name, "pass")]. Raises Stop("blocked") on the first failure -> no PR.
+    """
+    q = cfg["quality"]
+    gates = q.get("gates") or []
+    if not gates:
+        raise Stop("blocked", "품질 검증 단계가 설정되지 않음 → PR 생성하지 않음")
+    invariants = [os.path.expandvars(os.path.expanduser(p)) for p in q.get("invariant_files", [])]
+    before = {p: _file_state(p) for p in invariants}
+    results = []
+    for gate in gates:
+        env_cmd = gate["command"]
+        code, out = sh(env_cmd, root, timeout=gate.get("timeout_sec", 900))
+        fails = [p for p in gate.get("fail_patterns", []) if re.search(p, out)]
+        if code != 0 or fails:
+            raise Stop("blocked", ["품질 검증 실패: %s (종료 코드 %s, 패턴 %s) → PR 생성하지 않음" % (gate["name"], code, fails or "-"),
+                                   redact(out[-800:])])
+        results.append((gate["name"], "pass"))
+    changed = [p for p in invariants if _file_state(p) != before[p]]
+    if changed:
+        raise Stop("blocked", ["보존 파일 변경됨 (실제 저장 파일 등): %s → PR 생성하지 않음" % ", ".join(changed)])
+    results.append(("invariant_files", "pass (%d개)" % len(invariants)))
+    return results
+
+
+def build_prompt(task, cfg, record, task_allowed, task_forbidden):
     """Structured spec for the agent. Lists the docs it must read; does not paste them."""
     p = cfg["paths"]
     spec = {
@@ -394,7 +528,9 @@ def build_prompt(task, cfg, record):
         "task": task,
         "base_commit": record["commit"],
         "read_first": cfg.get("agent_context_docs", []),
-        "allowed_paths": p["allowed"],
+        "editable_paths": {"task_allowed": task_allowed, "project_allowed": p["allowed"],
+                           "rule": "a file may change only if it matches BOTH lists"},
+        "forbidden_paths": task_forbidden,
         "protected_paths_never_edit": p["protected"],
         "rule_sensitive_paths_need_user_approval": p["rule_sensitive"],
         "rules": [
@@ -422,18 +558,26 @@ def count_prior_runs(out_dir, task_id):
     return n
 
 
+LEDGER_STATUS = {"pr_requested": "in_review"}  # anything else that started -> blocked (a human re-opens)
+
+
 # ---- pipeline ------------------------------------------------------------------------------------
-def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, dry_run=True, clock=None, monotonic=None):
-    """Run the pipeline once. Returns the run log dict (also written to out_dir)."""
+def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, ledger, dry_run=True, clock=None,
+        monotonic=None):
+    """Run the pipeline once. Returns the run log dict (also written to out_dir).
+
+    ledger: run_ledger.Ledger (persistent, survives CI resets). Unreadable -> nothing runs.
+    """
     clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
     monotonic = monotonic or time.monotonic
     os.makedirs(out_dir, exist_ok=True)
     tid = (record.get("task") or {}).get("task_id") if isinstance(record, dict) else None
     log = {"run_id": str(run_id), "task_id": tid, "agent": agent.name, "dry_run": bool(dry_run),
            "status": None, "problems": [], "steps": [], "agent_started": False, "paid_calls": 0,
-           "branch": None, "pr": None, "limitation": LIMITATION}
+           "branch": None, "pr": None, "commit": None, "usage": {}, "quality": [], "ledger": None,
+           "limitation": LIMITATION}
     step = log["steps"].append
-    lock, base_branch, branch, created_branch = None, None, None, False
+    lock, base_branch, branch, created_branch, claimed = None, None, None, False, False
     try:
         problems = verify_source(record, meta, cfg, repo)
         if problems:
@@ -442,31 +586,45 @@ def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, dry_run=T
         task = verify_record(record)
         tid = log["task_id"] = task["task_id"]
         step("과제 명세 확인 + 독립 재분류: auto_candidate")
+        task_allowed, task_forbidden = task_scope(task)
+        task_allowed = check_scope(task_allowed, cfg)
+        step("과제 변경 범위: %s (금지 %s) ∩ 프로젝트 허용 경로" % (task_allowed, task_forbidden or "-"))
         reg_path = os.path.join(root, cfg["intake"]["registry_path"])
         try:
             reg = task_registry.Registry(reg_path, clock=clock).load()
         except task_registry.RegistryError as error:
             raise Stop("rejected", str(error))
+        try:
+            ledger.load()
+        except run_ledger.LedgerError as error:
+            raise Stop("rejected", "실행 기록 확인 불가 → 실행 차단: %s" % error)
+        log["ledger"] = "read"
         git_dir = git(root, "rev-parse", "--absolute-git-dir")
         try:
             lock = task_registry.Lock(os.path.join(git_dir, "studio-dev-agent.lock")).acquire(run_id)
         except task_registry.LockError as error:
             raise Stop("rejected", str(error))
-        branch = check_intake(task, record, meta, reg, cfg, root, github, count_prior_runs(out_dir, tid), clock)
-        step("중복·동시 실행·선행 작업·stale 확인 통과")
+        branch = check_intake(task, record, meta, reg, cfg, root, github, count_prior_runs(out_dir, tid), clock,
+                              ledger)
+        step("실행 기록·중복·동시 실행·선행 작업·stale 확인 통과")
         check_policy(task, cfg, agent)
         step("실행 정책 통과 (에이전트 %s)" % agent.name)
-        prompt = build_prompt(task, cfg, record)
+        prompt = build_prompt(task, cfg, record, task_allowed, task_forbidden)
         log["branch"] = branch
         if dry_run:
             log["planned"] = {"branch": branch, "base": cfg["project"]["base_branch"], "prompt_chars": len(prompt),
-                              "test_command": cfg["tests"]["command"]}
-            if isinstance(agent, ClaudeCodeAgent):
-                log["planned"]["agent_command"] = agent.command("<prompt>", cfg["limits"])[:1] + ["…"]
-            raise Stop("dry_run_ok", "dry-run: 브랜치·커밋·등록부·PR 변경 없음")
+                              "quality_gates": [g["name"] for g in cfg["quality"].get("gates", [])]}
+            raise Stop("dry_run_ok", "dry-run: 브랜치·커밋·등록부·실행 기록·PR 변경 없음")
 
         if git(root, "status", "--porcelain"):
             raise Stop("blocked", "작업 트리가 깨끗하지 않음 → 실행 중단")
+        try:
+            ledger.claim(task, run_id, record["commit"], agent.name)
+        except run_ledger.LedgerError as error:
+            raise Stop("rejected", "실행 기록에 진행 상태를 남기지 못함 → 실행 차단: %s" % error)
+        claimed = True
+        log["ledger"] = "claimed"
+        step("실행 기록 in_progress (실행 횟수 +1)")
         base_branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
         git(root, "switch", "-c", branch)
         created_branch = True
@@ -490,7 +648,8 @@ def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, dry_run=T
         elapsed = max(monotonic() - start, float(result.get("duration_sec") or 0))
         cost = float(result.get("cost_usd") or 0)
         turns = int(result.get("turns") or 0)
-        log["usage"] = {"duration_sec": round(elapsed, 1), "cost_usd": cost, "turns": turns}
+        log["usage"] = {"duration_sec": round(elapsed, 1), "cost_usd": cost, "turns": turns,
+                        "tokens": result.get("tokens"), "paid_calls": log["paid_calls"]}
         over = []
         if elapsed > lim["max_duration_sec"]:
             over.append("시간 상한 초과: %.0fs > %ss" % (elapsed, lim["max_duration_sec"]))
@@ -504,13 +663,13 @@ def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, dry_run=T
             raise Stop("blocked", over)
         step("에이전트 실행 완료 (한도 내)")
 
-        files, lines = check_diff(root, cfg)
+        files, lines = check_diff(root, cfg, task_allowed, task_forbidden)
         log["changed_files"] = files
-        step("실제 diff 검증 통과: %d개 파일, %d줄" % (len(files), lines))
-        run_tests(root, cfg)
-        step("테스트 통과")
+        step("실제 diff 검증 통과: %d개 파일, %d줄 (추가·수정·삭제·이름 변경 포함)" % (len(files), lines))
+        log["quality"] = run_quality_gates(root, cfg)
+        step("품질 검증 통과: %s" % ", ".join(n for n, _ in log["quality"]))
 
-        reg.transition(tid, "in_review", "검증·테스트 통과, PR 요청", run_id, branch=branch)
+        reg.transition(tid, "in_review", "검증·품질 게이트 통과, PR 요청", run_id, branch=branch)
         reg.save()
         git(root, "add", "--", cfg["intake"]["registry_path"])
         if git(root, "rev-parse", "--abbrev-ref", "HEAD") in (cfg["project"]["base_branch"], base_branch):
@@ -527,7 +686,7 @@ def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, dry_run=T
             "- 과제: %s — %s" % (tid, task["goal"]),
             "- 기준 커밋: %s / 실행: %s / 에이전트: %s" % (record["commit"], run_id, agent.name),
             "- 변경 파일: %s" % ", ".join(files),
-            "- 검증: 실제 diff 경로 검사, 비밀값 검사, 프로젝트 테스트 통과",
+            "- 품질 검증: %s" % ", ".join("%s=%s" % q for q in log["quality"]),
             "- 한계: %s" % LIMITATION])
         log["pr"] = github.create_pr("[%s] %s" % (tid, task["goal"][:80]), branch, cfg["project"]["base_branch"], body)
         step("초안 PR 요청 완료 (등록부 in_review — PR 만으로 done 처리하지 않음)")
@@ -544,6 +703,15 @@ def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, dry_run=T
     finally:
         if lock:
             lock.release()
+    if claimed:
+        try:
+            ledger.finish(tid, run_id, log["status"], LEDGER_STATUS.get(log["status"], "blocked"), commit=log["commit"],
+                          pr=log["pr"], usage=log["usage"], problems=log["problems"])
+            log["ledger"] = "recorded"
+        except run_ledger.LedgerError as error:
+            # the claim stays in_progress, which blocks every later run until a human checks it
+            log["ledger"] = "finish_failed"
+            log["problems"].append("실행 기록 갱신 실패 (진행 중 상태로 남아 다음 실행 차단, 사람 확인 필요): %s" % redact(error))
     path = os.path.join(out_dir, "run-%s-%s.json" % (log["task_id"] or "unknown", run_id))
     with open(path, "w", encoding="utf-8") as f:
         f.write(redact(json.dumps(log, ensure_ascii=False, indent=2)))
@@ -567,6 +735,7 @@ def _rollback(root, base_branch, branch, log):
 def summary_md(log):
     lines = ["### 자동 개발 실행: %s — %s" % (log.get("task_id") or "-", log["status"]),
              "- 에이전트: %s / dry-run: %s / 유료 호출: %d회" % (log["agent"], log["dry_run"], log["paid_calls"])]
+    lines.append("- 실행 기록(Issue): %s" % (log.get("ledger") or "확인 전 중단"))
     lines += ["- " + s for s in log["steps"]] + ["- ⛔ " + p for p in log["problems"]]
     if log.get("pr"):
         lines.append("- PR: %s" % log["pr"])
@@ -602,8 +771,9 @@ def main(argv=None):
     except Stop as stop:
         print(redact("rejected: %s" % stop.problems))
         return 1
+    ledger = run_ledger.Ledger(gh.ledger_store(cfg["intake"]["ledger_label"]), redact=redact)
     log = run(record, meta, cfg, ROOT, agent, args.repo, gh, os.environ.get("GITHUB_RUN_ID", "local"), args.out,
-              dry_run=str(args.dry_run).lower() == "true")
+              ledger, dry_run=str(args.dry_run).lower() == "true")
     md = summary_md(log)
     print(md)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

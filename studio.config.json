@@ -6,10 +6,41 @@
     "project_dir": "game",
     "base_branch": "main"
   },
-  "tests": {
-    "command": ["bash", "tools/run_godot_tests.sh", "godot", "game"],
-    "timeout_sec": 900,
-    "fail_patterns": ["(?m)^\\s*FAIL\\b", "SCRIPT ERROR", "Parse Error", "TIMEOUT"]
+  "quality": {
+    "_doc": "필수 품질 검증 (모두 통과해야 PR 요청). 기존 Godot QA 재사용: tools/quality_gate.sh -> run_godot_tests.sh, bot_metrics.py. invariant_files 는 검증 전후 해시가 같아야 함 (실제 저장 파일).",
+    "gates": [
+      {
+        "name": "script_errors",
+        "command": [
+          "bash",
+          "tools/quality_gate.sh",
+          "validate"
+        ],
+        "timeout_sec": 600
+      },
+      {
+        "name": "godot_tests",
+        "command": [
+          "bash",
+          "tools/quality_gate.sh",
+          "tests"
+        ],
+        "timeout_sec": 1800
+      },
+      {
+        "name": "bot_repro_same_seed",
+        "command": [
+          "bash",
+          "tools/quality_gate.sh",
+          "repro"
+        ],
+        "timeout_sec": 2700
+      }
+    ],
+    "invariant_files": [
+      "~/.local/share/godot/app_userdata/아기를 지켜라/save.cfg",
+      "%APPDATA%/Godot/app_userdata/아기를 지켜라/save.cfg"
+    ]
   },
   "agent_context_docs": [
     "CLAUDE.md",
@@ -23,14 +54,20 @@
   "intake": {
     "trusted_workflow": ".github/workflows/game-ai-review.yml",
     "trusted_branch": "main",
-    "trusted_events": ["workflow_dispatch"],
+    "trusted_events": [
+      "workflow_dispatch"
+    ],
     "registry_path": "docs/TASKS.json",
     "max_commits_behind": 20,
-    "max_task_age_days": 7
+    "max_task_age_days": 7,
+    "ledger_label": "studio-task-ledger"
   },
   "paths": {
     "branch_prefix": "task/",
-    "allowed": ["game/", "docs/GAME_STATE.md"],
+    "allowed": [
+      "game/",
+      "docs/GAME_STATE.md"
+    ],
     "protected": [
       "QA_RULES.md",
       "CLAUDE.md",
@@ -71,6 +108,13 @@
     "agent": "mock",
     "real_agent_approved": false,
     "budget_approved": false,
-    "allowed_categories": ["bug_fix", "content_in_scope", "balance_tuning", "ui_ux", "art_sound_draft", "test_performance"]
+    "allowed_categories": [
+      "bug_fix",
+      "content_in_scope",
+      "balance_tuning",
+      "ui_ux",
+      "art_sound_draft",
+      "test_performance"
+    ]
   }
 }

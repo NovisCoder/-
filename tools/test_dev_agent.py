@@ -15,20 +15,61 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dev_agent  # noqa: E402
+import director  # noqa: E402
+import qa_review  # noqa: E402
+import run_ledger  # noqa: E402
 import task_registry  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = "owner/game-repo"
 NOW = datetime.datetime(2026, 11, 29, 12, 0, 0, tzinfo=datetime.timezone.utc)
 FAKE_TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
+PASS_GATE = [sys.executable, "-c", "print('PASS all')"]
 
 
-def base_config():
+def load_real_config():
     with open(os.path.join(os.path.dirname(HERE), "studio.config.json"), encoding="utf-8") as f:
-        cfg = json.load(f)
-    cfg["tests"]["command"] = [sys.executable, "-c", "print('PASS all')"]
-    cfg["tests"]["timeout_sec"] = 60
+        return json.load(f)
+
+
+def base_config(invariant=None):
+    cfg = load_real_config()
+    cfg["quality"]["gates"] = [{"name": n, "command": PASS_GATE, "timeout_sec": 60}
+                               for n in ("script_errors", "godot_tests", "bot_repro_same_seed")]
+    cfg["quality"]["invariant_files"] = [invariant] if invariant else []
     return cfg
+
+
+class FakeIssueStore:
+    """In-memory GitHub Issues for the ledger; can fail on demand."""
+
+    def __init__(self):
+        self.issues, self.comments = [], []
+        self.fail = set()  # "list" | "create" | "update" | "comment"
+
+    def _check(self, op):
+        if op in self.fail:
+            raise run_ledger.LedgerError("HTTP 500 (%s)" % op)
+
+    def list(self):
+        self._check("list")
+        return [dict(i) for i in self.issues]
+
+    def create(self, title, body):
+        self._check("create")
+        self.issues.append({"number": len(self.issues) + 1, "title": title, "body": body})
+        return len(self.issues)
+
+    def update(self, number, body):
+        self._check("update")
+        self.issues[number - 1]["body"] = body
+
+    def comment(self, number, body):
+        self._check("comment")
+        self.comments.append((number, body))
+
+    def state(self, i=0):
+        return json.loads(run_ledger.JSON_RE.findall(self.issues[i]["body"])[-1])
 
 
 def task(**over):
@@ -38,6 +79,7 @@ def task(**over):
         "scope": ["일시정지 메뉴 UI 배치 조정"], "out_of_scope": ["전투 수치"], "done_criteria": ["버튼 겹침 없음"],
         "verification": ["UI 테스트"], "prerequisites": [], "requires_user_approval": False,
         "decision_category": "ui_ux", "submission": "PR",
+        "allowed_paths": ["game/scenes/"], "forbidden_paths": ["game/scenes/legacy/"],
     }
     t.update(over)
     return t
@@ -81,6 +123,8 @@ class PipelineCase(unittest.TestCase):
         self.write("docs/TASKS.json", json.dumps({"tasks": []}))
         self.write("game/scenes/menu.gd", "extends Node\n")
         self.write("README.md", "readme\n")
+        self.write("tools/keep.py", "x = 1\n")
+        self.write("game/scenes/legacy/old.gd", "extends Node\n")
         run_git(self.root, "init", "-q", "-b", "main")
         run_git(self.root, "config", "user.email", "t@example.com")
         run_git(self.root, "config", "user.name", "t")
@@ -90,6 +134,7 @@ class PipelineCase(unittest.TestCase):
         self.head = run_git(self.root, "rev-parse", "HEAD")
         self.cfg = base_config()
         self.gh = FakeGitHub()
+        self.store = FakeIssueStore()
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -117,11 +162,12 @@ class PipelineCase(unittest.TestCase):
         m.update(over)
         return m
 
-    def go(self, agent=None, record=None, meta=None, dry_run=False):
+    def go(self, agent=None, record=None, meta=None, dry_run=False, run_id="1001"):
         agent = agent or dev_agent.MockAgent(writes={"game/scenes/pause_menu.gd": "extends Control\n"})
         self.agent = agent
+        ledger = run_ledger.Ledger(self.store, clock=lambda: NOW, redact=dev_agent.redact)
         return dev_agent.run(record or self.record(), meta or self.meta(), self.cfg, self.root, agent, REPO, self.gh,
-                             "1001", self.out, dry_run=dry_run, clock=lambda: NOW)
+                             run_id, self.out, ledger, dry_run=dry_run, clock=lambda: NOW)
 
     def assert_clean_main(self):
         self.assertEqual(run_git(self.root, "rev-parse", "--abbrev-ref", "HEAD"), "main")
@@ -294,8 +340,8 @@ class PolicyBlocking(PipelineCase):
 
 
 class ExecutionBlocking(PipelineCase):
-    def blocked(self, agent, status="blocked"):
-        log = self.go(agent=agent)
+    def blocked(self, agent, status="blocked", record=None):
+        log = self.go(agent=agent, record=record)
         self.assertEqual(log["status"], status, log["problems"])
         self.assertEqual(self.gh.pushed + self.gh.created, [])
         self.assert_clean_main()
@@ -314,7 +360,8 @@ class ExecutionBlocking(PipelineCase):
         self.blocked(dev_agent.MockAgent(writes={"README.md": "edited\n"}))
 
     def test_rule_sensitive_goes_to_approval(self):
-        self.blocked(dev_agent.MockAgent(writes={"game/data/balance/hp.tres": "hp=1\n"}), "approval_pending")
+        self.blocked(dev_agent.MockAgent(writes={"game/data/balance/hp.tres": "hp=1\n"}), "approval_pending",
+                     record=self.record(task=task(allowed_paths=["game/"])))
 
     def test_secret_in_change_is_blocked_and_not_logged(self):
         secret = "sk-" + "abcdefghij0123456789XYZ"
@@ -324,17 +371,45 @@ class ExecutionBlocking(PipelineCase):
 
     def test_too_many_files(self):
         self.cfg["limits"]["max_changed_files"] = 1
-        self.blocked(dev_agent.MockAgent(writes={"game/a.gd": "a\n", "game/b.gd": "b\n"}))
+        self.blocked(dev_agent.MockAgent(writes={"game/scenes/a.gd": "a\n", "game/scenes/b.gd": "b\n"}))
 
     def test_no_change(self):
         self.blocked(dev_agent.MockAgent())
 
-    def test_tests_fail(self):
-        self.cfg["tests"]["command"] = [sys.executable, "-c", "print('FAIL test_x')"]
+    def test_gate_fail_pattern(self):
+        self.cfg["quality"]["gates"][1].update(command=[sys.executable, "-c", "print('FAIL test_x')"],
+                                               fail_patterns=["(?m)^FAIL\\b"])
+        log = self.blocked(dev_agent.MockAgent(writes={"game/scenes/p.gd": "x\n"}))
+        self.assertIn("godot_tests", " ".join(log["problems"]))
+
+    def test_gate_nonzero_exit_stops_before_pr(self):
+        self.cfg["quality"]["gates"][2]["command"] = [sys.executable, "-c", "import sys; sys.exit(1)"]
+        log = self.blocked(dev_agent.MockAgent(writes={"game/scenes/p.gd": "x\n"}))
+        self.assertIn("bot_repro_same_seed", " ".join(log["problems"]))
+        self.assertEqual(self.store.state()["status"], "blocked")
+
+    def test_missing_gate_tool_is_not_a_pass(self):
+        self.cfg["quality"]["gates"][0]["command"] = ["definitely-not-a-real-tool-xyz"]
         self.blocked(dev_agent.MockAgent(writes={"game/scenes/p.gd": "x\n"}))
 
-    def test_tests_nonzero_exit(self):
-        self.cfg["tests"]["command"] = [sys.executable, "-c", "import sys; sys.exit(2)"]
+    def test_no_gates_configured(self):
+        self.cfg["quality"]["gates"] = []
+        self.blocked(dev_agent.MockAgent(writes={"game/scenes/p.gd": "x\n"}))
+
+    def test_invariant_file_changed_by_gate(self):
+        save = os.path.join(self.tmp, "save.cfg")
+        with open(save, "w") as f:
+            f.write("real save\n")
+        self.cfg["quality"]["invariant_files"] = [save]
+        self.cfg["quality"]["gates"][1]["command"] = [
+            sys.executable, "-c", "open(%r, 'a').write('x')" % save]
+        log = self.blocked(dev_agent.MockAgent(writes={"game/scenes/p.gd": "x\n"}))
+        self.assertIn("보존 파일", " ".join(log["problems"]))
+
+    def test_invariant_file_created_by_gate(self):
+        save = os.path.join(self.tmp, "absent.cfg")
+        self.cfg["quality"]["invariant_files"] = [save]
+        self.cfg["quality"]["gates"][0]["command"] = [sys.executable, "-c", "open(%r, 'w').write('x')" % save]
         self.blocked(dev_agent.MockAgent(writes={"game/scenes/p.gd": "x\n"}))
 
     def test_time_limit(self):
@@ -375,6 +450,191 @@ class ExecutionBlocking(PipelineCase):
         self.go(agent=dev_agent.MockAgent(writes={"tools/x.py": "x\n"}))
         git_dir = run_git(self.root, "rev-parse", "--absolute-git-dir")
         self.assertFalse(os.path.exists(os.path.join(git_dir, "studio-dev-agent.lock")))
+
+
+class TaskScope(PipelineCase):
+    def rejected(self, **task_over):
+        log = self.go(record=self.record(task=task(**task_over)))
+        self.assertEqual(log["status"], "rejected", log["problems"])
+        self.assertEqual(self.agent.calls, 0)
+        self.assertEqual(self.store.issues, [])
+        self.assert_clean_main()
+        return log
+
+    def test_auto03_spec_without_allowed_paths_is_not_executed(self):
+        t = task()
+        del t["allowed_paths"], t["forbidden_paths"]
+        self.assertEqual(director.validate_task(t), [])  # still a valid AUTO-03 spec for the director
+        log = self.go(record=self.record(task=t))
+        self.assertEqual(log["status"], "rejected")
+        self.assertIn("allowed_paths", " ".join(log["problems"]))
+
+    def test_empty_allowed_paths(self):
+        self.rejected(allowed_paths=[])
+
+    def test_too_broad_or_unsafe_paths(self):
+        for bad in (["*"], ["**"], ["/"], ["."], ["../game/"], ["/etc/passwd"], ["C:/x"], ["game/../tools/"]):
+            self.store = FakeIssueStore()
+            self.rejected(allowed_paths=bad)
+
+    def test_no_intersection_with_project_allowed(self):
+        self.rejected(allowed_paths=["README.md", "other/"])
+
+    def test_only_protected_paths(self):
+        self.rejected(allowed_paths=["game/tests/test_save_guard.gd"])
+
+    def test_change_outside_task_scope_inside_project_scope(self):
+        log = self.go(agent=dev_agent.MockAgent(writes={"game/autoload_x.gd": "x\n"}))
+        self.assertEqual(log["status"], "blocked")
+        self.assertIn("과제 허용 범위 밖", " ".join(log["problems"]))
+
+    def test_forbidden_path_change(self):
+        log = self.go(agent=dev_agent.MockAgent(writes={"game/scenes/legacy/old.gd": "changed\n"}))
+        self.assertEqual(log["status"], "blocked")
+        self.assertIn("과제 금지 경로", " ".join(log["problems"]))
+
+    def test_delete_inside_scope_passes(self):
+        log = self.go(agent=dev_agent.MockAgent(deletes=["game/scenes/menu.gd"]))
+        self.assertEqual(log["status"], "pr_requested", log["problems"])
+
+    def test_delete_protected_blocked(self):
+        log = self.go(agent=dev_agent.MockAgent(deletes=["tools/keep.py"]))
+        self.assertEqual(log["status"], "blocked")
+        self.assertIn("삭제 tools/keep.py", " ".join(log["problems"]))
+        self.assert_clean_main()
+
+    def test_delete_outside_scope_blocked(self):
+        log = self.go(agent=dev_agent.MockAgent(deletes=["README.md"]))
+        self.assertEqual(log["status"], "blocked")
+
+    def test_rename_out_of_scope_blocked(self):
+        log = self.go(agent=dev_agent.MockAgent(renames={"game/scenes/menu.gd": "game/menu.gd"}))
+        self.assertEqual(log["status"], "blocked")
+        text = " ".join(log["problems"])
+        self.assertIn("추가 game/menu.gd", text)
+        self.assert_clean_main()
+
+    def test_rename_into_protected_blocked(self):
+        log = self.go(agent=dev_agent.MockAgent(renames={"game/scenes/menu.gd": "tools/menu.gd"}))
+        self.assertEqual(log["status"], "blocked")
+
+    def test_project_scope_intersection_used(self):
+        # task asks for docs/ but the project only allows docs/GAME_STATE.md there
+        rec = self.record(task=task(allowed_paths=["docs/", "game/scenes/"]))
+        log = self.go(record=rec, agent=dev_agent.MockAgent(writes={"docs/OTHER.md": "x\n"}))
+        self.assertEqual(log["status"], "blocked")
+        self.assertIn("프로젝트 허용 범위 밖", " ".join(log["problems"]))
+
+    def test_director_validates_path_fields(self):
+        self.assertTrue(director.validate_task(task(allowed_paths="game/")))
+        self.assertTrue(director.validate_task(task(forbidden_paths=[""])))
+        self.assertEqual(director.validate_task(task()), [])
+        self.assertIn("allowed_paths", qa_review.PLAN_INSTRUCTIONS)
+
+
+class LedgerPersistence(PipelineCase):
+    def test_success_recorded_persistently(self):
+        log = self.go()
+        self.assertEqual(log["status"], "pr_requested")
+        self.assertEqual(log["ledger"], "recorded")
+        st = self.store.state()
+        self.assertEqual((st["task_id"], st["status"], st["runs"]), ("GD-UX-101", "in_review", 1))
+        self.assertEqual([h["event"] for h in st["history"]], ["start", "finish"])
+        fin = st["history"][-1]
+        self.assertEqual(fin["pr"], log["pr"])
+        self.assertEqual(fin["commit"], log["commit"])
+        self.assertEqual(fin["usage"]["cost_usd"], 0.0)
+        self.assertEqual(len(self.store.comments), 1)
+
+    def test_failure_recorded_with_reason(self):
+        self.go(agent=dev_agent.MockAgent(writes={"tools/x.py": "x\n"}))
+        st = self.store.state()
+        self.assertEqual(st["status"], "blocked")
+        self.assertTrue(st["history"][-1]["problems"])
+        self.assertEqual(st["history"][-1]["result"], "blocked")
+
+    def test_runner_reset_does_not_allow_rerun(self):
+        """Fresh runner: no local run logs, new checkout — the Issue ledger still blocks the task."""
+        self.go(agent=dev_agent.MockAgent(writes={"tools/x.py": "x\n"}))
+        shutil.rmtree(self.out)
+        log = self.go(run_id="2002")
+        self.assertEqual(log["status"], "rejected")
+        self.assertIn("실행 기록상 이미 실행된 과제", " ".join(log["problems"]))
+        self.assertEqual(self.agent.calls, 0)
+        self.assertEqual(self.store.state()["runs"], 1)
+
+    def test_unreadable_ledger_blocks_everything(self):
+        self.store.fail.add("list")
+        for dry in (True, False):
+            log = self.go(dry_run=dry)
+            self.assertEqual(log["status"], "rejected")
+            self.assertIn("실행 기록 확인 불가", " ".join(log["problems"]))
+            self.assertEqual(self.agent.calls, 0)
+
+    def test_unreadable_ledger_blocks_paid_agent(self):
+        self.store.fail.add("list")
+        log = self.go(agent=dev_agent.ClaudeCodeAgent())
+        self.assertEqual(log["status"], "rejected")
+        self.assertEqual(log["paid_calls"], 0)
+
+    def test_malformed_ledger_issue(self):
+        self.store.issues.append({"number": 1, "body": run_ledger.MARKER % "GD-X-1" + "\n```json\n{bad\n```"})
+        log = self.go()
+        self.assertEqual(log["status"], "rejected")
+        self.assertEqual(self.agent.calls, 0)
+
+    def test_duplicate_ledger_issues(self):
+        led = run_ledger.Ledger(self.store, clock=lambda: NOW)
+        led.load()
+        led.claim({"task_id": "GD-X-1", "goal": "g"}, "r1", "c", "mock")
+        self.store.issues.append(dict(self.store.issues[0], number=2))
+        log = self.go()
+        self.assertEqual(log["status"], "rejected")
+
+    def test_other_task_in_progress_across_runs(self):
+        led = run_ledger.Ledger(self.store, clock=lambda: NOW).load()
+        led.claim({"task_id": "GD-OT-001", "goal": "other"}, "r0", "c", "mock")  # crashed runner, never finished
+        log = self.go()
+        self.assertEqual(log["status"], "rejected")
+        self.assertIn("GD-OT-001", " ".join(log["problems"]))
+
+    def test_claim_write_failure_blocks_agent(self):
+        self.store.fail.add("create")
+        log = self.go()
+        self.assertEqual(log["status"], "rejected")
+        self.assertEqual(self.agent.calls, 0)
+        self.assert_clean_main()
+
+    def test_finish_failure_leaves_claim_and_blocks_next_run(self):
+        orig = self.store.update
+
+        def failing_update(number, body):
+            if '"event": "finish"' in body:
+                raise run_ledger.LedgerError("HTTP 502")
+            orig(number, body)
+        self.store.update = failing_update
+        log = self.go()
+        self.assertEqual(log["ledger"], "finish_failed")
+        self.assertEqual(self.store.state()["status"], "in_progress")
+        self.store.update = orig
+        self.gh.branches.clear()
+        log2 = run_ledger.Ledger(self.store).load()
+        self.assertEqual(log2.active(), ["GD-UX-101"])
+
+    def test_dry_run_reads_but_never_writes_ledger(self):
+        log = self.go(dry_run=True)
+        self.assertEqual(log["status"], "dry_run_ok")
+        self.assertEqual(log["ledger"], "read")
+        self.assertEqual(self.store.issues, [])
+
+    def test_secret_redacted_in_ledger(self):
+        os.environ["GH_TOKEN"] = FAKE_TOKEN
+        try:
+            self.go(agent=dev_agent.MockAgent(error="boom " + FAKE_TOKEN))
+        finally:
+            del os.environ["GH_TOKEN"]
+        text = json.dumps(self.store.issues) + json.dumps(self.store.comments)
+        self.assertNotIn(FAKE_TOKEN, text)
 
 
 class RegistryTests(unittest.TestCase):
@@ -451,7 +711,7 @@ class EngineIsGeneric(unittest.TestCase):
             return f.read()
 
     def test_no_project_specific_strings(self):
-        for name in ("dev_agent.py", "task_registry.py"):
+        for name in ("dev_agent.py", "task_registry.py", "run_ledger.py"):
             src = self.read(name).lower()
             for word in ("godot", "아기", "baby", "game/", "tasks.json", "gdd", "qa_rules", "부모"):
                 self.assertNotIn(word, src, "%s contains %r" % (name, word))
@@ -470,6 +730,17 @@ class EngineIsGeneric(unittest.TestCase):
         self.assertFalse(cfg["execution"]["enabled"])
         self.assertFalse(cfg["execution"]["budget_approved"])
         self.assertIsNone(cfg["limits"]["max_cost_usd"])
+
+    def test_real_config_reuses_existing_qa(self):
+        cfg = load_real_config()
+        names = [g["name"] for g in cfg["quality"]["gates"]]
+        self.assertEqual(names, ["script_errors", "godot_tests", "bot_repro_same_seed"])
+        self.assertTrue(any("save.cfg" in p for p in cfg["quality"]["invariant_files"]))
+        with open(os.path.join(HERE, "quality_gate.sh"), encoding="utf-8") as f:
+            gate = f.read()
+        for reused in ("tools/run_godot_tests.sh", "tools/bot_metrics.py finalize", "tools/bot_metrics.py compare",
+                       "SCRIPT ERROR|Parse Error|Failed to load script", "XDG_DATA_HOME"):
+            self.assertIn(reused, gate)
 
 
 if __name__ == "__main__":

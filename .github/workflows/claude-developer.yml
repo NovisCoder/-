@@ -26,6 +26,7 @@ on:
 permissions:
   contents: write       # task/<id> 브랜치 push (dry-run 이 아닐 때만)
   pull-requests: write  # 초안 PR 생성 (병합 권한은 사용하지 않음)
+  issues: write         # 과제별 영구 실행 기록 Issue (label studio-task-ledger)
   actions: read         # plan 실행 정보·artifact 조회
 
 concurrency:
@@ -59,7 +60,7 @@ jobs:
           run-id: ${{ inputs.plan_run_id }}
           github-token: ${{ github.token }}
 
-      - name: Install Godot (tests run here, only when not a dry-run)
+      - name: Install Godot (quality gates run here, only when not a dry-run)
         if: ${{ !inputs.dry_run }}
         uses: chickensoft-games/setup-godot@v2
         with:
@@ -67,9 +68,13 @@ jobs:
           use-dotnet: false
           include-templates: false
 
-      - name: Import Godot resources
+      # 실제 저장 파일 불변 검사가 의미 있도록 기준 save.cfg 를 미리 만들어 둠 (러너는 매번 새 환경)
+      - name: Place a sentinel save.cfg (checked unchanged by the quality gates)
         if: ${{ !inputs.dry_run }}
-        run: godot --headless --path game --editor --import --quit
+        run: |
+          d="$HOME/.local/share/godot/app_userdata/아기를 지켜라"
+          mkdir -p "$d"
+          printf '[sentinel]\nrun="%s"\n' "$GITHUB_RUN_ID" > "$d/save.cfg"
 
       - name: Run the developer pipeline (one task, no retry)
         env:
@@ -86,6 +91,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dev-agent-run
-          path: studio-runs
+          path: |
+            studio-runs
+            gate-results
           if-no-files-found: ignore
           retention-days: 30

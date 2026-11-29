@@ -55,6 +55,7 @@ TASK_FIELDS = {
     "decision_category": "str",
     "submission": "str",
 }
+PATH_FIELDS = ("allowed_paths", "forbidden_paths")  # optional (AUTO-04)
 
 
 def _read(path):
@@ -198,6 +199,11 @@ def validate_task(task):
         problems.append("우선순위는 P0/P1/P2: %r" % task["priority"])
     if task["decision_category"] not in AUTONOMOUS_CATEGORIES + APPROVAL_CATEGORIES:
         problems.append("decision_category 가 DECISIONS.md 분류에 없음: %r" % task["decision_category"])
+    # AUTO-04 optional, machine-checkable scope. Older specs without them stay valid here, but the
+    # developer pipeline (tools/dev_agent.py) refuses to execute a task without allowed_paths.
+    for field in PATH_FIELDS:
+        if field in task and not (isinstance(task[field], list) and all(isinstance(x, str) and x.strip() for x in task[field])):
+            problems.append("형식 오류: %s 는 저장소 상대 경로 문자열 목록이어야 함: %r" % (field, task[field]))
     return problems
 
 
