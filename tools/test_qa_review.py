@@ -3,21 +3,66 @@
 
 No network access and no paid API calls. Run: python3 -m unittest discover -s tools -p "test_qa_review.py"
 """
+import contextlib
 import io
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import unittest
 import urllib.error
 from email.message import Message
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_metrics  # noqa: E402
 import qa_review as qr  # noqa: E402
+import review_bot_data as rbd  # noqa: E402
 
 HEAD = "a" * 40
 BASE = "b" * 40
 REPO = "owner/repo"
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "bot_result_v2_seed1.json")
+_TMP_DIRS = []
+
+
+def make_bot_dir(head=HEAD, seeds=(1, 2, 3), mutate=None, summary=True):
+    """Bot results like the CI artifact: per-seed JSON (real v2 bot output) + bot-summary.json."""
+    d = tempfile.mkdtemp(prefix="botdata-")
+    _TMP_DIRS.append(d)
+    with open(FIXTURE, encoding="utf-8") as f:
+        base_run = json.load(f)
+    for i, seed in enumerate(seeds):
+        run = json.loads(json.dumps(base_run))
+        run["seed"] = seed
+        run["git_commit"] = head
+        run["kills"] = base_run["kills"] + i * 10
+        run["parent_survival_sec"] = round(base_run["parent_survival_sec"] + i * 30, 3)
+        run["total_survival_sec"] = round(run["parent_survival_sec"] + run["baby_survival_sec"], 3)
+        if mutate:
+            mutate(seed, run)
+        with open(os.path.join(d, "seed-%d.json" % seed), "w", encoding="utf-8") as f:
+            json.dump(run, f, ensure_ascii=False)
+    if summary:
+        with contextlib.redirect_stdout(io.StringIO()):
+            s, _ = bot_metrics.aggregate(d, expected=len(seeds))
+        with open(os.path.join(d, "bot-summary.json"), "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False)
+    return d
+
+
+def tearDownModule():
+    for d in _TMP_DIRS:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+GOOD_BOT_DIR = None
+
+
+def setUpModule():
+    global GOOD_BOT_DIR
+    GOOD_BOT_DIR = make_bot_dir()
 
 
 class FakeHttp:
@@ -86,7 +131,8 @@ class FakeGit:
 
 def env(**over):
     base = {"GITHUB_SHA": HEAD, "GITHUB_REPOSITORY": REPO, "GH_TOKEN": "ghs_" + "x" * 30,
-            "OPENAI_API_KEY": "sk-" + "y" * 40, "BEFORE_SHA": BASE}
+            "OPENAI_API_KEY": "sk-" + "y" * 40, "BEFORE_SHA": BASE,
+            "BOT_RESULTS_DIR": GOOD_BOT_DIR, "BOT_EXPECTED_SEEDS": "1,2,3"}
     base.update(over)
     return base
 
@@ -262,6 +308,189 @@ class PartialInputTransparency(unittest.TestCase):
         text = http.openai_calls()[0]["payload"]["input"]
         self.assertIn("[전체] M game/scenes/a.gd", text)
         self.assertNotIn("[목록]", text.split("변경 내용")[0])
+
+
+class BotDataIntegration(unittest.TestCase):
+    def test_valid_bot_data_goes_into_input_and_issue(self):
+        code, summary, stdout, http, _ = run()
+        self.assertEqual(code, 0)
+        text = http.openai_calls()[0]["payload"]["input"]
+        for needle in ("봇 측정 데이터", "부모 생존 시간(초)", "아기 생존 시간", "최종 레벨", "처치 수",
+                       "부모 쓰러짐 순간 아기 반경 300 적 수", "전환→아기 첫 피격", "종료 원인", "최종 무기"):
+            self.assertIn(needle, text)
+        # bot block comes before the code diff
+        self.assertLess(text.index("봇 측정 데이터"), text.index("변경 내용"))
+        report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
+        self.assertTrue(report["bot_ok"])
+        self.assertGreater(report["chars_bot"], 0)
+        self.assertIn("봇 측정 요약", http.issue_creates()[0]["payload"]["body"])
+        self.assertIn("[봇 데이터]", http.openai_calls()[0]["payload"]["instructions"])
+
+    def test_stats_are_plain_arithmetic_over_schema_fields(self):
+        ok, data, problems = rbd.load_bot_results(GOOD_BOT_DIR, HEAD, [1, 2, 3])
+        self.assertTrue(ok, problems)
+        s = rbd.bot_stats(data["runs"])["numeric"]
+        parents = sorted(r["parent_survival_sec"] for r in data["runs"])
+        self.assertEqual(s["parent_survival_sec"]["min"], parents[0])
+        self.assertEqual(s["parent_survival_sec"]["max"], parents[-1])
+        self.assertEqual(s["parent_survival_sec"]["median"], round(parents[1], 2))
+        self.assertEqual(s["kills"]["n"], 3)
+        text = rbd.bot_section(data, HEAD)
+        self.assertNotIn("end_reason", text)  # not in the bot schema -> never invented
+        self.assertLessEqual(len(text), rbd.BOT_SECTION_MAX_CHARS)
+
+    def assert_blocked(self, bot_dir, reason, expected="1,2,3", head=HEAD):
+        http = FakeHttp()
+        code, summary, stdout, http, _ = run(e=env(BOT_RESULTS_DIR=bot_dir, BOT_EXPECTED_SEEDS=expected, GITHUB_SHA=head), http=http)
+        self.assertEqual(code, 1)
+        self.assertEqual(http.openai_calls(), [], "paid API must be skipped")
+        self.assertEqual(http.issue_creates(), [])
+        self.assertIn("유료 API 호출 생략", summary)
+        self.assertIn(reason, summary)
+
+    def test_commit_mismatch_blocks(self):
+        self.assert_blocked(make_bot_dir(head="c" * 40), "커밋 불일치")
+
+    def test_missing_results_block(self):
+        self.assert_blocked("", "봇 측정 결과 폴더가 없음")
+        self.assert_blocked(os.path.join(GOOD_BOT_DIR, "nope"), "봇 측정 결과 폴더가 없음")
+
+    def test_missing_seed_blocks(self):
+        self.assert_blocked(make_bot_dir(seeds=(1, 2)), "시드 3 결과 없음")
+
+    def test_failed_run_blocks(self):
+        def fail(seed, run):
+            if seed == 2:
+                run.update({k: None for k in bot_metrics.REQUIRED if k not in ("schema_version", "run_id")})
+                run.update({"termination_reason": "error", "error_message": "SCRIPT ERROR in bot", "seed": 2})
+        self.assert_blocked(make_bot_dir(mutate=fail), "측정 실패")
+
+    def test_summary_failure_or_absence_blocks(self):
+        d = make_bot_dir()
+        with open(os.path.join(d, "bot-summary.json"), "w", encoding="utf-8") as f:
+            json.dump({"passed": False, "failed_runs": 1, "missing_runs": 0, "expected_runs": 3, "total_runs": 3}, f)
+        self.assert_blocked(d, "판정 실패")
+        self.assert_blocked(make_bot_dir(summary=False), "bot-summary.json 없음")
+
+    def test_reused_results_validated_by_summary_count(self):
+        # Reused artifact (e.g. 10-seed run): no explicit seed list, summary must agree
+        code, _, _, http, _ = run(e=env(BOT_RESULTS_DIR=make_bot_dir(seeds=(1, 2, 3, 4)), BOT_EXPECTED_SEEDS=""))
+        self.assertEqual(code, 0)
+        self.assertEqual(len(http.openai_calls()), 1)
+
+    def test_abbreviated_sha_matches(self):
+        self.assertTrue(rbd.sha_matches(HEAD, HEAD[:7]))
+        self.assertFalse(rbd.sha_matches(HEAD, HEAD[:6]))
+        self.assertFalse(rbd.sha_matches(HEAD, "c" * 40))
+
+    def test_dry_run_with_invalid_bot_data_has_zero_api_calls(self):
+        code, summary, _, http, _ = run(["--dry-run"], env(BOT_RESULTS_DIR=""))
+        self.assertEqual(code, 0)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn("봇 측정 데이터 사용 불가", summary)
+
+    def test_cap_kept_with_bot_data_first(self):
+        files = [("M", "game/scenes/f%02d.gd" % i) for i in range(40)]
+        _, _, stdout, http, _ = run(git=FakeGit(files=files, diff_size=20000))
+        p = http.openai_calls()[0]["payload"]
+        self.assertLessEqual(len(p["instructions"]) + len(p["input"]), 30000)
+        self.assertIn("최종 무기", p["input"])  # bot block kept whole
+        report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
+        self.assertTrue(report["files_omitted"])  # diff got only the remaining budget
+
+    def test_find_bot_artifact_picks_newest_valid_for_commit(self):
+        arts = {"artifacts": [
+            {"expired": False, "created_at": "2026-11-01T00:00:00Z", "workflow_run": {"id": 1, "head_sha": HEAD}},
+            {"expired": False, "created_at": "2026-11-03T00:00:00Z", "workflow_run": {"id": 3, "head_sha": HEAD}},
+            {"expired": True, "created_at": "2026-11-05T00:00:00Z", "workflow_run": {"id": 5, "head_sha": HEAD}},
+            {"expired": False, "created_at": "2026-11-06T00:00:00Z", "workflow_run": {"id": 6, "head_sha": "c" * 40}},
+        ]}
+        calls = []
+        http = lambda url, token=None: calls.append(url) or arts  # noqa: E731
+        self.assertEqual(rbd.find_bot_artifact(REPO, HEAD, "t", http), "3")
+        self.assertIn("name=bot-playtest-results", calls[0])
+        self.assertEqual(rbd.find_bot_artifact(REPO, "d" * 40, "t", http), "")
+
+
+class SeedCompositionAndPrecheck(unittest.TestCase):
+    """PR #5 review: duplicate/mismatched seeds, pre-measurement review check, dry-run without measuring."""
+
+    def blocked(self, bot_dir, reason, expected=""):
+        http = FakeHttp()
+        code, summary, _, http, _ = run(e=env(BOT_RESULTS_DIR=bot_dir, BOT_EXPECTED_SEEDS=expected), http=http)
+        self.assertEqual(code, 1)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn(reason, summary)
+
+    def test_duplicate_seed_in_reused_data_blocks(self):
+        d = make_bot_dir(seeds=(1, 2, 3))
+        shutil.copy(os.path.join(d, "seed-1.json"), os.path.join(d, "seed-1-again.json"))
+        self.blocked(d, "중복 시드")
+        self.blocked(d, "중복 시드", expected="1,2,3")
+
+    def test_unplanned_extra_seed_blocks_fresh_measurement(self):
+        self.blocked(make_bot_dir(seeds=(1, 2, 3, 4)), "예정에 없는 시드", expected="1,2,3")
+
+    def test_summary_seed_set_must_match_result_files(self):
+        d = make_bot_dir(seeds=(1, 2, 3))
+        other = make_bot_dir(seeds=(1, 2, 5))
+        shutil.copy(os.path.join(other, "bot-summary.json"), os.path.join(d, "bot-summary.json"))
+        self.blocked(d, "시드 구성 불일치")
+
+    def test_summary_run_count_must_match_valid_files(self):
+        d = make_bot_dir(seeds=(1, 2, 3))
+        with open(os.path.join(d, "bot-summary.json"), encoding="utf-8") as f:
+            s = json.load(f)
+        s.pop("runs")
+        s["total_runs"] = s["expected_runs"] = 4
+        with open(os.path.join(d, "bot-summary.json"), "w", encoding="utf-8") as f:
+            json.dump(s, f)
+        self.blocked(d, "결과 파일 수 불일치")
+
+    def test_consistent_reused_data_still_accepted(self):
+        ok, _, problems = rbd.load_bot_results(make_bot_dir(seeds=(2, 5, 9)), HEAD, None)
+        self.assertTrue(ok, problems)
+
+    def precheck_http(self, issues):
+        arts = {"artifacts": [{"expired": False, "created_at": "2026-11-03T00:00:00Z",
+                               "workflow_run": {"id": 42, "head_sha": HEAD}}]}
+        fake = FakeHttp(issues=issues)
+
+        def http(url, payload=None, token=None, method=None):
+            if "/actions/artifacts" in url:
+                fake.calls.append({"url": url, "payload": None, "method": "GET"})
+                return arts
+            return fake(url, payload, token, method)
+        return http, fake
+
+    def test_precheck_reviewed_commit_skips_measurement_lookup(self):
+        marker = "<!-- game-director-commit:%s -->" % HEAD
+        http, fake = self.precheck_http([{"number": 3, "body": marker, "html_url": "https://x/3"}])
+        result = rbd.precheck(REPO, HEAD, "t", http)
+        self.assertEqual(result, {"reviewed": True, "issue_url": "https://x/3", "run_id": ""})
+        self.assertFalse(any("/actions/artifacts" in c["url"] for c in fake.calls))
+        self.assertEqual(fake.openai_calls(), [])
+
+    def test_precheck_force_or_new_commit_returns_reusable_run(self):
+        marker = "<!-- game-director-commit:%s -->" % HEAD
+        http, _ = self.precheck_http([{"number": 3, "body": marker, "html_url": "https://x/3"}])
+        forced = rbd.precheck(REPO, HEAD, "t", http, force=True)
+        self.assertFalse(forced["reviewed"])
+        self.assertEqual(forced["run_id"], "42")
+        http, _ = self.precheck_http([])
+        fresh = rbd.precheck(REPO, HEAD, "t", http)
+        self.assertEqual((fresh["reviewed"], fresh["run_id"]), (False, "42"))
+
+    def test_workflow_gates_new_measurement(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "game-ai-review.yml")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        gate = text.split("bot-measure:")[1].split("uses:")[0]
+        self.assertIn("inputs.dry_run", gate)               # 1) no new measurement on dry-run
+        self.assertIn("outputs.reviewed != 'true'", gate)   # 2) reviewed commit -> no measurement
+        self.assertIn("outputs.run_id == ''", gate)         #    reusable results -> no measurement
+        self.assertIn("precheck_failed != 'true'", gate)
+        self.assertIn("review_bot_data.py precheck", text)
 
 
 class DryRunAndUsage(unittest.TestCase):
