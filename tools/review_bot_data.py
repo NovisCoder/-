@@ -97,15 +97,32 @@ def load_bot_results(directory, head, expected_seeds=None):
             problems.append("%s 커밋 불일치: 측정 %s ≠ 평가 대상 %s" % (name, data.get("git_commit"), head))
             continue
         runs.append(data)
+    # Seed composition: no seed may appear twice, and the set must match exactly what was planned
+    seed_list = [r.get("seed") for r in runs]
+    duplicates = sorted({s for s in seed_list if seed_list.count(s) > 1}, key=str)
+    if duplicates:
+        problems.append("중복 시드 결과: %s (같은 시드가 여러 번 들어 있음)" % duplicates)
+    seeds = set(seed_list)
+    if expected_seeds:
+        expected = set(expected_seeds)
+        missing = sorted(expected - seeds, key=str)
+        extra = sorted(seeds - expected, key=str)
+        for seed in missing:
+            problems.append("시드 %s 결과 없음" % seed)
+        if extra:
+            problems.append("예정에 없는 시드 결과: %s (예정 %s)" % (extra, sorted(expected, key=str)))
     if summary is not None:
         if not summary.get("passed"):
             problems.append("bot-summary.json 판정 실패 (실패 %s, 누락 %s)" % (summary.get("failed_runs"), summary.get("missing_runs")))
         if summary.get("expected_runs") and summary.get("total_runs") != summary.get("expected_runs"):
             problems.append("bot-summary.json 실행 수 불일치 (%s/%s)" % (summary.get("total_runs"), summary.get("expected_runs")))
-    seeds = {r.get("seed") for r in runs}
-    for seed in (expected_seeds or ()):
-        if seed not in seeds:
-            problems.append("시드 %s 결과 없음" % seed)
+        # The summary must describe exactly these result files (guards reused/mixed artifacts)
+        summary_seeds = [r.get("seed") for r in summary.get("runs", []) if isinstance(r, dict)]
+        if summary_seeds and sorted(summary_seeds, key=str) != sorted(seed_list, key=str):
+            problems.append("시드 구성 불일치: bot-summary.json %s ≠ 결과 파일 %s"
+                            % (sorted(summary_seeds, key=str), sorted(seed_list, key=str)))
+        elif summary.get("total_runs") is not None and summary.get("total_runs") != len(seed_list):
+            problems.append("결과 파일 수 불일치: bot-summary.json %s개 ≠ 유효 결과 %d개" % (summary.get("total_runs"), len(seed_list)))
     if not runs:
         problems.append("유효한 봇 측정 결과가 하나도 없음")
     return not problems, {"runs": runs, "summary": summary}, problems
@@ -192,16 +209,50 @@ def find_bot_artifact(repo, sha, token, http):
     return str(candidates[0][1] or "")
 
 
+def precheck(repo, sha, token, http, force=False, find_issue=None):
+    """Decide before any bot measurement (GitHub API only, no OpenAI cost).
+
+    Returns {"reviewed": bool, "issue_url": str, "run_id": str}.
+    reviewed=True (an Issue for this commit exists and not forced) -> the workflow skips measuring.
+    """
+    if find_issue is None:
+        import qa_review
+        find_issue = qa_review.find_existing_issue
+    if not (repo and token):
+        return {"reviewed": False, "issue_url": "", "run_id": ""}  # nothing to query without credentials
+    existing = find_issue(sha, repo, token, http)
+    if existing and not force:
+        return {"reviewed": True, "issue_url": existing["html_url"], "run_id": ""}
+    return {"reviewed": False, "issue_url": existing["html_url"] if existing else "",
+            "run_id": find_bot_artifact(repo, sha, token, http)}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("find-artifact")
     p.add_argument("--sha", required=True)
+    pc = sub.add_parser("precheck", help="already-reviewed check + reusable bot artifact, as GITHUB_OUTPUT lines")
+    pc.add_argument("--sha", required=True)
+    pc.add_argument("--force", default="false")
     args = parser.parse_args(argv)
     import qa_review  # lazy: request_json + redaction
+    repo, token = os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GH_TOKEN", "")
+    if args.cmd == "precheck":
+        try:
+            result = precheck(repo, args.sha, token, qa_review.request_json,
+                              force=str(args.force).lower() == "true")
+        except Exception as error:
+            # Cannot tell whether it was reviewed: do not measure; the review step re-checks and reports.
+            print("precheck failed: " + qa_review.redact(str(error))[:300], file=sys.stderr)
+            result = {"reviewed": False, "issue_url": "", "run_id": "", "error": True}
+        print("reviewed=" + ("true" if result["reviewed"] else "false"))
+        print("issue_url=" + result["issue_url"])
+        print("run_id=" + result["run_id"])
+        print("precheck_failed=" + ("true" if result.get("error") else "false"))
+        return 0
     try:
-        run_id = find_bot_artifact(os.environ.get("GITHUB_REPOSITORY", ""), args.sha,
-                                   os.environ.get("GH_TOKEN", ""), qa_review.request_json)
+        run_id = find_bot_artifact(repo, args.sha, token, qa_review.request_json)
     except Exception as error:  # lookup failure -> measure fresh instead of guessing
         print("artifact lookup failed: " + qa_review.redact(str(error))[:300], file=sys.stderr)
         run_id = ""

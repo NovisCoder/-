@@ -412,6 +412,87 @@ class BotDataIntegration(unittest.TestCase):
         self.assertEqual(rbd.find_bot_artifact(REPO, "d" * 40, "t", http), "")
 
 
+class SeedCompositionAndPrecheck(unittest.TestCase):
+    """PR #5 review: duplicate/mismatched seeds, pre-measurement review check, dry-run without measuring."""
+
+    def blocked(self, bot_dir, reason, expected=""):
+        http = FakeHttp()
+        code, summary, _, http, _ = run(e=env(BOT_RESULTS_DIR=bot_dir, BOT_EXPECTED_SEEDS=expected), http=http)
+        self.assertEqual(code, 1)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn(reason, summary)
+
+    def test_duplicate_seed_in_reused_data_blocks(self):
+        d = make_bot_dir(seeds=(1, 2, 3))
+        shutil.copy(os.path.join(d, "seed-1.json"), os.path.join(d, "seed-1-again.json"))
+        self.blocked(d, "중복 시드")
+        self.blocked(d, "중복 시드", expected="1,2,3")
+
+    def test_unplanned_extra_seed_blocks_fresh_measurement(self):
+        self.blocked(make_bot_dir(seeds=(1, 2, 3, 4)), "예정에 없는 시드", expected="1,2,3")
+
+    def test_summary_seed_set_must_match_result_files(self):
+        d = make_bot_dir(seeds=(1, 2, 3))
+        other = make_bot_dir(seeds=(1, 2, 5))
+        shutil.copy(os.path.join(other, "bot-summary.json"), os.path.join(d, "bot-summary.json"))
+        self.blocked(d, "시드 구성 불일치")
+
+    def test_summary_run_count_must_match_valid_files(self):
+        d = make_bot_dir(seeds=(1, 2, 3))
+        with open(os.path.join(d, "bot-summary.json"), encoding="utf-8") as f:
+            s = json.load(f)
+        s.pop("runs")
+        s["total_runs"] = s["expected_runs"] = 4
+        with open(os.path.join(d, "bot-summary.json"), "w", encoding="utf-8") as f:
+            json.dump(s, f)
+        self.blocked(d, "결과 파일 수 불일치")
+
+    def test_consistent_reused_data_still_accepted(self):
+        ok, _, problems = rbd.load_bot_results(make_bot_dir(seeds=(2, 5, 9)), HEAD, None)
+        self.assertTrue(ok, problems)
+
+    def precheck_http(self, issues):
+        arts = {"artifacts": [{"expired": False, "created_at": "2026-11-03T00:00:00Z",
+                               "workflow_run": {"id": 42, "head_sha": HEAD}}]}
+        fake = FakeHttp(issues=issues)
+
+        def http(url, payload=None, token=None, method=None):
+            if "/actions/artifacts" in url:
+                fake.calls.append({"url": url, "payload": None, "method": "GET"})
+                return arts
+            return fake(url, payload, token, method)
+        return http, fake
+
+    def test_precheck_reviewed_commit_skips_measurement_lookup(self):
+        marker = "<!-- game-director-commit:%s -->" % HEAD
+        http, fake = self.precheck_http([{"number": 3, "body": marker, "html_url": "https://x/3"}])
+        result = rbd.precheck(REPO, HEAD, "t", http)
+        self.assertEqual(result, {"reviewed": True, "issue_url": "https://x/3", "run_id": ""})
+        self.assertFalse(any("/actions/artifacts" in c["url"] for c in fake.calls))
+        self.assertEqual(fake.openai_calls(), [])
+
+    def test_precheck_force_or_new_commit_returns_reusable_run(self):
+        marker = "<!-- game-director-commit:%s -->" % HEAD
+        http, _ = self.precheck_http([{"number": 3, "body": marker, "html_url": "https://x/3"}])
+        forced = rbd.precheck(REPO, HEAD, "t", http, force=True)
+        self.assertFalse(forced["reviewed"])
+        self.assertEqual(forced["run_id"], "42")
+        http, _ = self.precheck_http([])
+        fresh = rbd.precheck(REPO, HEAD, "t", http)
+        self.assertEqual((fresh["reviewed"], fresh["run_id"]), (False, "42"))
+
+    def test_workflow_gates_new_measurement(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "game-ai-review.yml")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        gate = text.split("bot-measure:")[1].split("uses:")[0]
+        self.assertIn("inputs.dry_run", gate)               # 1) no new measurement on dry-run
+        self.assertIn("outputs.reviewed != 'true'", gate)   # 2) reviewed commit -> no measurement
+        self.assertIn("outputs.run_id == ''", gate)         #    reusable results -> no measurement
+        self.assertIn("precheck_failed != 'true'", gate)
+        self.assertIn("review_bot_data.py precheck", text)
+
+
 class DryRunAndUsage(unittest.TestCase):
     def test_dry_run_makes_no_api_call_and_no_issue(self):
         for argv, e in ((["--dry-run"], env()), ([], env(DRY_RUN="true"))):
