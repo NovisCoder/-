@@ -68,18 +68,19 @@ def setUpModule():
 class FakeHttp:
     """Records every request. GitHub issue list/create and OpenAI responses are scripted."""
 
-    def __init__(self, issues=None, openai_error=None, usage=None):
+    def __init__(self, issues=None, openai_error=None, usage=None, review_text="## 평가\n좋음"):
         self.calls = []
         self.issues = issues or []
         self.openai_error = openai_error
         self.usage = usage or {"input_tokens": 1234, "output_tokens": 567, "total_tokens": 1801}
+        self.review_text = review_text
 
     def __call__(self, url, payload=None, token=None, method=None):
         self.calls.append({"url": url, "payload": payload, "method": method or ("POST" if payload is not None else "GET")})
         if "api.openai.com" in url:
             if self.openai_error:
                 raise self.openai_error
-            return {"output_text": "## 평가\n좋음", "usage": self.usage}
+            return {"output_text": self.review_text, "usage": self.usage}
         if "/issues" in url and payload is None:
             m = re.search(r"[?&]page=(\d+)", url)
             page = int(m.group(1)) if m else 1
@@ -491,6 +492,124 @@ class SeedCompositionAndPrecheck(unittest.TestCase):
         self.assertIn("outputs.run_id == ''", gate)         #    reusable results -> no measurement
         self.assertIn("precheck_failed != 'true'", gate)
         self.assertIn("review_bot_data.py precheck", text)
+
+
+import director  # noqa: E402
+
+
+def task(**over):
+    t = {
+        "task_id": "GD-FB-001", "area": "전투와 타격감",
+        "problem_evidence": ["피해 숫자·히트스톱 없음 (enemy.gd _flash 만 존재)"],
+        "goal": "적 피격 시 피해 숫자와 짧은 히트스톱 추가",
+        "priority": "P1", "player_experience": "공격이 맞는 순간이 분명히 느껴짐",
+        "scope": ["enemy.gd 피격 표시", "새 테스트"], "out_of_scope": ["무기 수치", "게임 규칙"],
+        "done_criteria": ["피격 시 숫자 표시", "기존 테스트 통과"], "verification": ["Godot 테스트", "봇 재현성"],
+        "prerequisites": [], "requires_user_approval": False, "decision_category": "ui_ux",
+        "submission": "feat/GD-FB-001 브랜치 로컬 커밋, Push/PR 은 사용자",
+    }
+    t.update(over)
+    return t
+
+
+def review_with(t):
+    return "## 12개 영역 평가\n- 전투와 타격감: 부족\n\n```json\n%s\n```" % json.dumps({"task": t}, ensure_ascii=False)
+
+
+class DirectorTasks(unittest.TestCase):
+    OPEN = [{"task_id": "GD-02A-SWAP", "area": "핵심 게임 루프 및 조작", "status": "in_review",
+             "goal": "부모·아기 동행형 실시간 스왑 MVP (Q 교대, 동행 면역·피해 30%)"},
+            {"task_id": "GD-OLD-001", "area": "전투와 타격감", "status": "done", "goal": "적 피격 시 피해 숫자 추가"}]
+
+    def test_valid_spec_is_auto_candidate_and_written(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "director-task.json")
+        _TMP_DIRS.append(os.path.dirname(out))
+        http = FakeHttp(review_text=review_with(task()))
+        code, summary, stdout, http, _ = run(e=env(DIRECTOR_TASK_OUT=out), http=http)
+        self.assertEqual(code, 0)
+        body = http.issue_creates()[0]["payload"]["body"]
+        self.assertIn("자동 구현 후보: GD-FB-001", body)
+        for label in ("개발 영역", "우선순위", "완료 조건", "검증 방법", "변경 금지 범위", "결과물 제출 방식"):
+            self.assertIn(label, body)
+        with open(out, encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual((rec["status"], rec["route"], rec["commit"]), ("ok", "auto_candidate", HEAD))
+        self.assertTrue(rec["issue"].startswith("https://github.com/"))
+        self.assertIn('"task_id": "GD-FB-001"', stdout)
+
+    def test_format_validation(self):
+        self.assertEqual(director.validate_task(task()), [])
+        bad = [task(task_id="fb1"), task(area="그래픽"), task(priority="High"), task(done_criteria=[]),
+               task(requires_user_approval="no"), task(decision_category="whatever")]
+        for t in bad:
+            self.assertTrue(director.validate_task(t), t)
+        missing = task()
+        missing.pop("verification")
+        self.assertIn("필드 없음: verification", director.validate_task(missing))
+
+    def test_invalid_or_missing_spec_is_not_issued(self):
+        for text, status in ((review_with(task(priority="High")), "invalid"), ("## 평가만 있음", "missing"),
+                             ("```json\n{broken\n```", "missing")):
+            r = director.process_review(text, self.OPEN)
+            self.assertEqual(r["status"], status)
+            self.assertIn("발행하지 않음", director.result_md(r))
+
+    def test_approval_categories_are_routed_to_user(self):
+        for cat in director.APPROVAL_CATEGORIES:
+            r = director.process_review(review_with(task(decision_category=cat, requires_user_approval=False)), [])
+            self.assertEqual(r["route"], "approval_request", cat)
+            self.assertTrue(r["notes"])
+            self.assertIn("🔒 사용자 승인 요청", director.result_md(r))
+        r = director.process_review(review_with(task(requires_user_approval=True)), [])
+        self.assertEqual(r["route"], "approval_request")
+        for cat in director.AUTONOMOUS_CATEGORIES:
+            self.assertEqual(director.process_review(review_with(task(decision_category=cat)), [])["route"], "auto_candidate")
+
+    def test_duplicate_of_open_task_is_not_issued(self):
+        r = director.process_review(review_with(task(task_id="GD-02A-SWAP")), self.OPEN)
+        self.assertEqual((r["status"], r["duplicate_of"]), ("duplicate", "GD-02A-SWAP"))
+        same_goal = task(task_id="GD-LOOP-009", area="핵심 게임 루프 및 조작",
+                         goal="부모 아기 동행형 실시간 스왑 MVP 구현 (Q 교대)")
+        self.assertEqual(director.process_review(review_with(same_goal), self.OPEN)["status"], "duplicate")
+        # done tasks do not block; a different goal in the same area is fine
+        self.assertEqual(director.process_review(review_with(task()), [t for t in self.OPEN if t["status"] != "done"])["status"], "ok")
+        other = task(task_id="GD-LOOP-010", area="핵심 게임 루프 및 조작", goal="튜토리얼 첫 30초 안내 추가")
+        self.assertEqual(director.process_review(review_with(other), self.OPEN)["status"], "ok")
+
+    def test_registry_marks_unmerged_swap_as_not_done(self):
+        ids = {t["task_id"]: t["status"] for t in director.open_tasks()}
+        self.assertEqual(ids.get("GD-02A-SWAP"), "in_review")
+        ctx, _ = director.load_context()
+        self.assertIn("완료 아님", ctx)
+
+    def test_context_priority_truncation_and_missing_docs(self):
+        text, rep = director.load_context()
+        self.assertEqual(rep["docs_included"][0], "docs/GAME_STATE.md")
+        self.assertLessEqual(len(text), director.CONTEXT_MAX_CHARS)
+        small, rep2 = director.load_context(max_chars=2500)
+        self.assertLessEqual(len(small), 2500)
+        self.assertTrue(rep2["docs_truncated"])
+        self.assertIn("근거 부족", small)
+        _, rep3 = director.load_context(read=lambda p: None if p == "docs/ART_DIRECTION.md" else "x")
+        self.assertEqual(rep3["docs_missing"], ["docs/ART_DIRECTION.md"])
+
+    def test_input_cap_with_bot_context_and_huge_diff(self):
+        files = [("M", "game/scenes/f%02d.gd" % i) for i in range(40)]
+        _, _, stdout, http, _ = run(git=FakeGit(files=files, diff_size=20000))
+        p = http.openai_calls()[0]["payload"]
+        self.assertLessEqual(len(p["instructions"]) + len(p["input"]), 30000)
+        text = p["input"]
+        self.assertLess(text.index("봇 측정 데이터"), text.index("프로젝트 상태 문서"))
+        self.assertLess(text.index("프로젝트 상태 문서"), text.index("변경 내용"))
+        report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
+        self.assertGreater(report["chars_context"], 0)
+        self.assertIn("{\"task\"", p["instructions"].replace("{\\\"", "{\""))
+
+    def test_dry_run_with_director_context_makes_zero_calls(self):
+        code, summary, stdout, http, _ = run(["--dry-run"])
+        self.assertEqual(code, 0)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn("상태 문서 (2순위)", summary)
 
 
 class DryRunAndUsage(unittest.TestCase):

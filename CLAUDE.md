@@ -10,6 +10,10 @@
 | `QA_RULES.md` | 확정된 핵심 게임 규칙과 AI 게임 디렉터 평가 기준 (`tools/qa_review.py` 가 읽음) |
 | `CHANGELOG.md` | 버전별 변경 기록 (이 파일 하나만 유지) |
 | `docs/BOT_METRICS.md` | 자동 플레이 봇 결과 JSON 스키마·재현성 비교 기준 |
+| `docs/GAME_STATE.md` | 영역별 현재 구현 상태 (AI 디렉터 입력, main 기준. 브랜치 작업은 완료로 적지 않음) |
+| `docs/ROADMAP.md`, `docs/TASKS.json` | 마일스톤, 과제 등록부 (미완료 과제는 재발행 금지) |
+| `docs/QUALITY_GATE.md`, `docs/ART_DIRECTION.md` | 영역별 품질 기준, 아트 방향·미확정 사항 |
+| `docs/DECISIONS.md`, `docs/AI_BUDGET.md` | 사용자 승인/AI 자율 권한, 비용·자동 실행 제한 |
 | `game/README.md` | 단계별 개발 기록 (과거 이력) |
 
 - 기획 내용(`docs/GDD.md`, `QA_RULES.md`의 규칙)은 GPT 게임 디렉터 검토 없이 변경하지 않습니다. 변경이 필요하면 제안으로 보고합니다.
