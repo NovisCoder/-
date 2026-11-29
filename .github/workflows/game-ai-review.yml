@@ -3,13 +3,23 @@ name: Game Director Review
 # AI 게임 디렉터 평가. 수동 실행 또는 버전 태그(v*) push 때만 실행합니다.
 # Godot 기본 QA(godot-qa.yml)와 분리된 워크플로이므로 이 평가가 실패해도
 # Pull Request의 Godot QA 결과를 막지 않습니다.
+# 비용 절감: 같은 커밋에 평가 Issue 가 있으면 API 를 부르지 않고, 변경 diff 만 보내며
+# (입력 30,000자 / 출력 2,500토큰 상한), 실패해도 자동 재시도하지 않습니다.
 on:
   workflow_dispatch:
     inputs:
       base_ref:
-        description: '비교 기준 커밋/태그 (비우면 이전 태그 또는 비교 없음)'
+        description: '비교 기준 커밋/태그 (비우면 이전 태그. 없으면 평가 생략)'
         type: string
         default: ''
+      dry_run:
+        description: 'dry-run: API 호출 없이 입력 범위와 크기만 확인'
+        type: boolean
+        default: true
+      force:
+        description: '이미 평가한 커밋도 다시 평가 (API 비용 발생)'
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -32,6 +42,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Unit tests (mocked API, no network)
+        run: python3 -m unittest discover -s tools -p "test_qa_review.py" -v
+
       - name: Generate player-experience review and Claude development specs
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -39,4 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
           BASE_REF: ${{ inputs.base_ref }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          FORCE_REVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+          MAX_INPUT_CHARS: '30000'
+          MAX_OUTPUT_TOKENS: '2500'
         run: python3 tools/qa_review.py
