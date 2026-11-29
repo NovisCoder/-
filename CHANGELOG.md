@@ -13,6 +13,7 @@
 - 시드 재현성 개선 (규칙·수치 변경 없음): 전환 화면 흔들림이 전용 난수를 사용(전역 난수 소비 없음). 지키는 별 재타격 간격(0.5초)을 실제 시계 대신 게임 시간으로 계산하고 지난 타격 기록 정리. 회귀 테스트 `test_step16` 추가.
 - AI 게임 디렉터 평가 비용 절감: 같은 커밋에 평가 Issue 가 있으면 API 호출 생략, 전체 코드 대신 변경 파일·diff 만 전송(비교 기준이 없으면 평가 생략), 입력 30,000자·출력 2,500토큰 상한, 실제 토큰 사용량 기록, 자동 재시도 없음, `--dry-run`. 모킹 테스트 `tools/test_qa_review.py`.
 - 자율 게임 디렉터 (AUTO-03): 관리 문서(GAME_STATE·ROADMAP·QUALITY_GATE·ART_DIRECTION·DECISIONS·AI_BUDGET, 과제 등록부 TASKS.json)를 압축해 평가 입력에 2순위로 넣고, GPT 가 12개 영역을 평가해 다음 개발 과제 1건을 구조화된 명세로 선정. 명세 형식 검증, 승인 필요 분류(DECISIONS.md), 미완료 과제 중복 차단. 자동 실행·Claude 호출·자동 병합은 비활성.
+- 자율 Claude 개발자 파이프라인 (AUTO-04, 실제 Claude 호출 비활성): plan 과제 파일을 받아 출처(신뢰 워크플로·저장소·main·커밋 SHA)·명세·독립 재분류·stale·중복(등록부·원격 브랜치·열린 PR)·동시 실행·선행 작업 확인 → 실행 정책 → `task/<id>` 브랜치 → 모킹 에이전트 → 실제 diff 검증(보호 경로·허용 범위·규칙 민감 경로→승인 대기·비밀값·크기) → 테스트 → 등록부 in_review → 커밋·push·초안 PR 요청. 공통 엔진 `tools/dev_agent.py`·`tools/task_registry.py`, 게임 설정 `studio.config.json`, 수동 워크플로 `claude-developer.yml`(기본 dry-run). 자동 병합·자동 재시도·main 커밋 없음.
 - AI 평가에 봇 측정 연동 (AUTO-02): 같은 커밋의 `bot-playtest-results` artifact 재사용, 없으면 시드 1,2,3 측정(재사용 워크플로 `bot-playtest-reusable.yml`). 커밋 SHA·스키마·실패·누락 검증 후에만 요약(생존 시간 평균/중앙값/최소/최대, 레벨·무기, 처치, 전환 전후 주변 적, 첫 피격, 종료 원인)을 입력에 우선 배정. 검증 실패 시 유료 API 생략.
 - 봇 결과 스키마 v2: 무적 종료 예상/관측 분리, `hit_at_grace_end`, 실제 프레임 간격 검증(`process_delta_fixed`), 최종 무기 목록. 수동 실행 재현성 검사(`run_repro`) 추가. 정의는 `docs/BOT_METRICS.md`.
 

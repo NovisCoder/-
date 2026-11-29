@@ -49,3 +49,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 자동 개발 에이전트 실행 기록 (tools/dev_agent.py --out 기본값)
+/studio-runs/
