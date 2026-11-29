@@ -6,6 +6,16 @@
 ## 사용자 승인 필요 (자동 구현 대상 아님 → 별도 승인 요청)
 `core_philosophy` 핵심 게임 철학 변경 · `core_rule_change` 주요 게임 규칙 변경 · `final_art_style` 최종 아트 스타일 확정 · `budget_change` 개발 예산 변경 · `paid_service` 유료 서비스 추가 · `release` 정식 출시
 
+## 분류 원칙 (AUTO-03)
+- GPT 가 반환한 `decision_category`·`requires_user_approval` 만으로 개발 권한을 주지 않는다.
+- 자동 구현 후보 = AI 자율 분류 **이고** 승인 불필요 **이고** 목표·범위에 핵심 기획 충돌 신호(규칙·게임 오버 조건·핵심 기획·기준 문서·출시·유료·예산·최종 아트)가 없을 때만. 그 밖에 불명확하면 **승인 대기**.
+- 자동 구현 후보도 현재는 **실행 권한 없음**(`execution_permitted: false`). 사용자가 직접 Claude 에게 전달한다.
+
+## AUTO-04 요구사항 (실행 전 독립 검증)
+- 과제 명세의 분류를 믿지 않고, 실제 브랜치 diff 로 변경 범위를 독립 검증한다: 변경 경로가 `scope` 안에 있고 `out_of_scope`·보호 경로(`QA_RULES.md`, `docs/GDD.md`, `docs/DECISIONS.md`, `docs/AI_BUDGET.md`, `.github/workflows/`, 비밀값·결제 관련)를 건드리지 않는지 확인.
+- 게임 규칙 수치·상태 전환·게임 오버 조건 변경이 diff 에 보이면 승인 대기로 되돌린다.
+- 테스트 전체 통과·실제 `save.cfg` 불변·봇 재현성(`QUALITY_GATE.md`) 확인 전에는 병합 후보로 올리지 않는다. 병합은 사용자 승인 사항.
+
 ## 승인 기록
 | 날짜 | 결정 | 승인 |
 | --- | --- | --- |

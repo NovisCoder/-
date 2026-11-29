@@ -525,7 +525,7 @@ class DirectorTasks(unittest.TestCase):
         out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "director-task.json")
         _TMP_DIRS.append(os.path.dirname(out))
         http = FakeHttp(review_text=review_with(task()))
-        code, summary, stdout, http, _ = run(e=env(DIRECTOR_TASK_OUT=out), http=http)
+        code, summary, stdout, http, _ = run(e=env(DIRECTOR_TASK_OUT=out, DIRECTOR_MODE="plan"), http=http)
         self.assertEqual(code, 0)
         body = http.issue_creates()[0]["payload"]["body"]
         self.assertIn("자동 구현 후보: GD-FB-001", body)
@@ -557,11 +557,11 @@ class DirectorTasks(unittest.TestCase):
     def test_approval_categories_are_routed_to_user(self):
         for cat in director.APPROVAL_CATEGORIES:
             r = director.process_review(review_with(task(decision_category=cat, requires_user_approval=False)), [])
-            self.assertEqual(r["route"], "approval_request", cat)
+            self.assertEqual(r["route"], "approval_pending", cat)
             self.assertTrue(r["notes"])
             self.assertIn("🔒 사용자 승인 요청", director.result_md(r))
         r = director.process_review(review_with(task(requires_user_approval=True)), [])
-        self.assertEqual(r["route"], "approval_request")
+        self.assertEqual(r["route"], "approval_pending")
         for cat in director.AUTONOMOUS_CATEGORIES:
             self.assertEqual(director.process_review(review_with(task(decision_category=cat)), [])["route"], "auto_candidate")
 
@@ -603,13 +603,155 @@ class DirectorTasks(unittest.TestCase):
         self.assertLess(text.index("프로젝트 상태 문서"), text.index("변경 내용"))
         report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
         self.assertGreater(report["chars_context"], 0)
-        self.assertIn("{\"task\"", p["instructions"].replace("{\\\"", "{\""))
+        self.assertNotIn("{\"task\"", p["instructions"])  # review mode issues no task (plan mode does)
 
     def test_dry_run_with_director_context_makes_zero_calls(self):
         code, summary, stdout, http, _ = run(["--dry-run"])
         self.assertEqual(code, 0)
         self.assertEqual(http.openai_calls(), [])
         self.assertIn("상태 문서 (2순위)", summary)
+
+
+def write_registry(content):
+    d = tempfile.mkdtemp(prefix="reg-")
+    _TMP_DIRS.append(d)
+    path = os.path.join(d, "TASKS.json")
+    if content is not None:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
+    return path
+
+
+PLAN_NO_CHANGES = dict(DIRECTOR_MODE="plan", BASE_REF="", BEFORE_SHA="", BOT_RESULTS_DIR="", BOT_EXPECTED_SEEDS="")
+
+
+class PlanMode(unittest.TestCase):
+    """PR #6 review: review/plan separation, approval policy, registry safety."""
+
+    def test_plan_runs_without_code_changes_base_or_bot_data(self):
+        http = FakeHttp(review_text=review_with(task()))
+        code, summary, stdout, http, git = run(e=env(**PLAN_NO_CHANGES), http=http, git=FakeGit(files=[], has_parent=False))
+        self.assertEqual(code, 0)
+        calls = http.openai_calls()
+        self.assertEqual(len(calls), 1)
+        p = calls[0]["payload"]
+        self.assertIn("[plan 모드]", p["instructions"])
+        self.assertIn("'미검증'", p["instructions"])
+        self.assertIn("프로젝트 상태 문서", p["input"])
+        self.assertIn("봇 측정 데이터: 없음", p["input"])
+        self.assertNotIn("변경 내용 (git diff", p["input"])
+        self.assertLessEqual(len(p["instructions"]) + len(p["input"]), 30000)
+        self.assertFalse(any(c[0] == "diff" for c in git.calls), "plan mode never reads the code diff")
+        issue = http.issue_creates()[0]["payload"]
+        self.assertIn("<!-- game-director-plan:%s -->" % HEAD, issue["body"])
+        self.assertIn("plan", issue["title"])
+        self.assertIn("자동 구현 후보: GD-FB-001", issue["body"])
+
+    def test_plan_uses_same_commit_bot_data_when_available(self):
+        http = FakeHttp(review_text=review_with(task()))
+        run(e=env(DIRECTOR_MODE="plan"), http=http)
+        self.assertIn("봇 측정 데이터 (커밋", http.openai_calls()[0]["payload"]["input"])
+
+    def test_dedup_is_per_mode(self):
+        plan_marker = "<!-- game-director-plan:%s -->" % HEAD
+        review_marker = "<!-- game-director-commit:%s -->" % HEAD
+        http = FakeHttp(issues=[{"number": 1, "body": plan_marker, "html_url": "p"}], review_text=review_with(task()))
+        code, summary, _, http, _ = run(e=env(**PLAN_NO_CHANGES), http=http)
+        self.assertEqual(http.openai_calls(), [])                       # plan already done
+        http = FakeHttp(issues=[{"number": 1, "body": plan_marker, "html_url": "p"}])
+        run(http=http)
+        self.assertEqual(len(http.openai_calls()), 1)                    # review not blocked by plan
+        http = FakeHttp(issues=[{"number": 2, "body": review_marker, "html_url": "r"}], review_text=review_with(task()))
+        run(e=env(**PLAN_NO_CHANGES), http=http)
+        self.assertEqual(len(http.openai_calls()), 1)                    # plan not blocked by review
+
+    def test_review_mode_issues_no_task(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "t.json")
+        _TMP_DIRS.append(os.path.dirname(out))
+        http = FakeHttp(review_text=review_with(task()))
+        _, summary, stdout, http, _ = run(e=env(DIRECTOR_TASK_OUT=out), http=http)
+        self.assertNotIn("DIRECTOR_TASK", stdout)
+        self.assertFalse(os.path.exists(out))
+        self.assertIn("[review 모드]", http.openai_calls()[0]["payload"]["instructions"])
+
+    def test_plan_dry_run_zero_calls(self):
+        code, summary, stdout, http, _ = run(["--dry-run", "--mode", "plan"], env(BASE_REF="", BEFORE_SHA="", BOT_RESULTS_DIR=""),
+                                             git=FakeGit(files=[], has_parent=False))
+        self.assertEqual(code, 0)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn("평가 입력 (plan)", summary)
+
+    # --- approval policy ---
+    def test_conflicting_or_unclear_tasks_wait_for_approval(self):
+        conflicts = (task(goal="게임 오버 조건을 부모 사망으로 바꾼다"),
+                     task(scope=["QA_RULES.md 규칙 수정", "enemy.gd"]),
+                     task(goal="최종 아트 스타일 확정 후 전체 교체"),
+                     task(goal="상점 결제 기능 추가", decision_category="content_in_scope"),
+                     task(goal="핵심 규칙을 변경해 아기 무적 제거"))
+        for t in conflicts:
+            r = director.process_review(review_with(t), [])
+            self.assertEqual(r["route"], "approval_pending", t["goal"])
+            self.assertFalse(r["execution_permitted"])
+        evidence_only = task(problem_evidence=["GDD.md 3-4 에 따르면 피격 피드백 부족"])
+        self.assertEqual(director.process_review(review_with(evidence_only), [])["route"], "auto_candidate")
+
+    def test_model_classification_never_grants_execution(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "t.json")
+        _TMP_DIRS.append(os.path.dirname(out))
+        run(e=env(DIRECTOR_TASK_OUT=out, **PLAN_NO_CHANGES), http=FakeHttp(review_text=review_with(task())),
+            git=FakeGit(files=[], has_parent=False))
+        with open(out, encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual(rec["route"], "auto_candidate")
+        self.assertIs(rec["execution_permitted"], False)
+        self.assertTrue(any("실행 권한 없음" in n for n in rec["notes"]))
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "DECISIONS.md"), encoding="utf-8") as f:
+            self.assertIn("AUTO-04 요구사항", f.read())
+
+    # --- registry safety ---
+    def test_registry_errors_stop_issuance(self):
+        cases = {
+            "missing": write_registry(None),
+            "bad json": write_registry("{not json"),
+            "no tasks array": write_registry({"items": []}),
+            "item missing field": write_registry({"tasks": [{"task_id": "GD-X-1", "area": "UI/UX", "status": "open"}]}),
+            "bad status": write_registry({"tasks": [{"task_id": "GD-X-1", "area": "UI/UX", "goal": "g", "status": "maybe"}]}),
+            "duplicate id": write_registry({"tasks": [{"task_id": "GD-X-1", "area": "UI/UX", "goal": "g", "status": "open"}] * 2}),
+        }
+        for name, path in cases.items():
+            http = FakeHttp(review_text=review_with(task()))
+            code, summary, stdout, http, _ = run(e=env(DIRECTOR_TASKS_PATH=path, **PLAN_NO_CHANGES), http=http,
+                                                 git=FakeGit(files=[], has_parent=False))
+            self.assertEqual(code, 1, name)
+            self.assertEqual(http.openai_calls(), [], name)
+            self.assertEqual(http.issue_creates(), [], name)
+            self.assertIn("과제 등록부 오류", summary, name)
+        self.assertEqual(director.process_review(review_with(task()), [], "과제 등록부 없음")["status"], "registry_error")
+
+    def test_unreadable_registry_is_an_error_not_empty(self):
+        d = tempfile.mkdtemp(prefix="reg-")
+        _TMP_DIRS.append(d)
+        tasks, err = director.load_registry(path=d)  # a directory: exists but is not a readable file
+        self.assertEqual(tasks, [])
+        self.assertIsNotNone(err)
+
+    def test_empty_registry_is_valid_and_issues(self):
+        path = write_registry({"tasks": []})
+        self.assertEqual(director.load_registry(path=path), ([], None))
+        http = FakeHttp(review_text=review_with(task()))
+        code, _, _, http, _ = run(e=env(DIRECTOR_TASKS_PATH=path, **PLAN_NO_CHANGES), http=http,
+                                  git=FakeGit(files=[], has_parent=False))
+        self.assertEqual(code, 0)
+        self.assertIn("자동 구현 후보", http.issue_creates()[0]["payload"]["body"])
+
+    def test_workflow_plan_mode_never_measures(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "game-ai-review.yml")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        gate = text.split("bot-measure:")[1].split("uses:")[0]
+        self.assertIn("!= 'plan'", gate)
+        self.assertIn('--mode "$MODE"', text)
+        self.assertIn("DIRECTOR_MODE:", text)
 
 
 class DryRunAndUsage(unittest.TestCase):

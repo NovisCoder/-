@@ -10,8 +10,13 @@ name: Game Director Review
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'review: 변경 코드·봇 데이터로 구현 결과 평가 / plan: 상태 문서로 다음 개발 과제 1건 선정 (코드 변경 없어도 실행, 봇 신규 측정 안 함)'
+        type: choice
+        options: [review, plan]
+        default: review
       base_ref:
-        description: '비교 기준 커밋/태그 (비우면 직전 커밋 HEAD^ 과 비교. 태그 실행은 이전 태그 우선)'
+        description: '비교 기준 커밋/태그 (review 모드. 비우면 직전 커밋 HEAD^ 과 비교. 태그 실행은 이전 태그 우선)'
         type: string
         default: ''
       dry_run:
@@ -64,8 +69,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
           REMEASURE: ${{ github.event_name == 'workflow_dispatch' && inputs.remeasure }}
+          MODE: ${{ inputs.mode || 'review' }}
         run: |
-          python3 tools/review_bot_data.py precheck --sha "$GITHUB_SHA" --force "$FORCE" > precheck.txt
+          python3 tools/review_bot_data.py precheck --sha "$GITHUB_SHA" --force "$FORCE" --mode "$MODE" > precheck.txt
           if [ "$REMEASURE" = "true" ]; then sed -i 's/^run_id=.*/run_id=/' precheck.txt; fi
           cat precheck.txt
           cat precheck.txt >> "$GITHUB_OUTPUT"
@@ -74,8 +80,9 @@ jobs:
     name: Measure (seeds 1,2,3)
     needs: bot-lookup
     # 새 측정은 (1) 아직 평가되지 않았고 (2) 재사용할 결과가 없고 (3) 사전 확인이 성공했고
-    # (4) dry-run 이 아닐 때만. dry-run 은 측정 없이 입력 범위만 확인합니다.
+    # (4) dry-run 이 아니고 (5) plan 모드가 아닐 때만. plan 은 봇 데이터 없이도 과제를 선정합니다.
     if: >-
+      (inputs.mode || 'review') != 'plan' &&
       needs.bot-lookup.outputs.reviewed != 'true' &&
       needs.bot-lookup.outputs.run_id == '' &&
       needs.bot-lookup.outputs.precheck_failed != 'true' &&
@@ -128,6 +135,7 @@ jobs:
           # 새로 측정한 경우 시드 1,2,3 이 모두 있어야 함. 재사용한 결과는 bot-summary.json 의 예정 실행 수로 검증
           BOT_EXPECTED_SEEDS: ${{ needs.bot-lookup.outputs.run_id == '' && '1,2,3' || '' }}
           DIRECTOR_TASK_OUT: director-task.json
+          DIRECTOR_MODE: ${{ inputs.mode || 'review' }}
         run: python3 tools/qa_review.py
 
       # 다음 개발 과제 명세 (AUTO-03). 자동 실행·Claude 호출·병합은 하지 않음 (AUTO-04~05)
