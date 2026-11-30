@@ -68,18 +68,19 @@ def setUpModule():
 class FakeHttp:
     """Records every request. GitHub issue list/create and OpenAI responses are scripted."""
 
-    def __init__(self, issues=None, openai_error=None, usage=None):
+    def __init__(self, issues=None, openai_error=None, usage=None, review_text="## 평가\n좋음"):
         self.calls = []
         self.issues = issues or []
         self.openai_error = openai_error
         self.usage = usage or {"input_tokens": 1234, "output_tokens": 567, "total_tokens": 1801}
+        self.review_text = review_text
 
     def __call__(self, url, payload=None, token=None, method=None):
         self.calls.append({"url": url, "payload": payload, "method": method or ("POST" if payload is not None else "GET")})
         if "api.openai.com" in url:
             if self.openai_error:
                 raise self.openai_error
-            return {"output_text": "## 평가\n좋음", "usage": self.usage}
+            return {"output_text": self.review_text, "usage": self.usage}
         if "/issues" in url and payload is None:
             m = re.search(r"[?&]page=(\d+)", url)
             page = int(m.group(1)) if m else 1
@@ -491,6 +492,266 @@ class SeedCompositionAndPrecheck(unittest.TestCase):
         self.assertIn("outputs.run_id == ''", gate)         #    reusable results -> no measurement
         self.assertIn("precheck_failed != 'true'", gate)
         self.assertIn("review_bot_data.py precheck", text)
+
+
+import director  # noqa: E402
+
+
+def task(**over):
+    t = {
+        "task_id": "GD-FB-001", "area": "전투와 타격감",
+        "problem_evidence": ["피해 숫자·히트스톱 없음 (enemy.gd _flash 만 존재)"],
+        "goal": "적 피격 시 피해 숫자와 짧은 히트스톱 추가",
+        "priority": "P1", "player_experience": "공격이 맞는 순간이 분명히 느껴짐",
+        "scope": ["enemy.gd 피격 표시", "새 테스트"], "out_of_scope": ["무기 수치", "게임 규칙"],
+        "done_criteria": ["피격 시 숫자 표시", "기존 테스트 통과"], "verification": ["Godot 테스트", "봇 재현성"],
+        "prerequisites": [], "requires_user_approval": False, "decision_category": "ui_ux",
+        "submission": "feat/GD-FB-001 브랜치 로컬 커밋, Push/PR 은 사용자",
+    }
+    t.update(over)
+    return t
+
+
+def review_with(t):
+    return "## 12개 영역 평가\n- 전투와 타격감: 부족\n\n```json\n%s\n```" % json.dumps({"task": t}, ensure_ascii=False)
+
+
+class DirectorTasks(unittest.TestCase):
+    OPEN = [{"task_id": "GD-02A-SWAP", "area": "핵심 게임 루프 및 조작", "status": "in_review",
+             "goal": "부모·아기 동행형 실시간 스왑 MVP (Q 교대, 동행 면역·피해 30%)"},
+            {"task_id": "GD-OLD-001", "area": "전투와 타격감", "status": "done", "goal": "적 피격 시 피해 숫자 추가"}]
+
+    def test_valid_spec_is_auto_candidate_and_written(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "director-task.json")
+        _TMP_DIRS.append(os.path.dirname(out))
+        http = FakeHttp(review_text=review_with(task()))
+        code, summary, stdout, http, _ = run(e=env(DIRECTOR_TASK_OUT=out, DIRECTOR_MODE="plan"), http=http)
+        self.assertEqual(code, 0)
+        body = http.issue_creates()[0]["payload"]["body"]
+        self.assertIn("자동 구현 후보: GD-FB-001", body)
+        for label in ("개발 영역", "우선순위", "완료 조건", "검증 방법", "변경 금지 범위", "결과물 제출 방식"):
+            self.assertIn(label, body)
+        with open(out, encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual((rec["status"], rec["route"], rec["commit"]), ("ok", "auto_candidate", HEAD))
+        self.assertTrue(rec["issue"].startswith("https://github.com/"))
+        self.assertIn('"task_id": "GD-FB-001"', stdout)
+
+    def test_format_validation(self):
+        self.assertEqual(director.validate_task(task()), [])
+        bad = [task(task_id="fb1"), task(area="그래픽"), task(priority="High"), task(done_criteria=[]),
+               task(requires_user_approval="no"), task(decision_category="whatever")]
+        for t in bad:
+            self.assertTrue(director.validate_task(t), t)
+        missing = task()
+        missing.pop("verification")
+        self.assertIn("필드 없음: verification", director.validate_task(missing))
+
+    def test_invalid_or_missing_spec_is_not_issued(self):
+        for text, status in ((review_with(task(priority="High")), "invalid"), ("## 평가만 있음", "missing"),
+                             ("```json\n{broken\n```", "missing")):
+            r = director.process_review(text, self.OPEN)
+            self.assertEqual(r["status"], status)
+            self.assertIn("발행하지 않음", director.result_md(r))
+
+    def test_approval_categories_are_routed_to_user(self):
+        for cat in director.APPROVAL_CATEGORIES:
+            r = director.process_review(review_with(task(decision_category=cat, requires_user_approval=False)), [])
+            self.assertEqual(r["route"], "approval_pending", cat)
+            self.assertTrue(r["notes"])
+            self.assertIn("🔒 사용자 승인 요청", director.result_md(r))
+        r = director.process_review(review_with(task(requires_user_approval=True)), [])
+        self.assertEqual(r["route"], "approval_pending")
+        for cat in director.AUTONOMOUS_CATEGORIES:
+            self.assertEqual(director.process_review(review_with(task(decision_category=cat)), [])["route"], "auto_candidate")
+
+    def test_duplicate_of_open_task_is_not_issued(self):
+        r = director.process_review(review_with(task(task_id="GD-02A-SWAP")), self.OPEN)
+        self.assertEqual((r["status"], r["duplicate_of"]), ("duplicate", "GD-02A-SWAP"))
+        same_goal = task(task_id="GD-LOOP-009", area="핵심 게임 루프 및 조작",
+                         goal="부모 아기 동행형 실시간 스왑 MVP 구현 (Q 교대)")
+        self.assertEqual(director.process_review(review_with(same_goal), self.OPEN)["status"], "duplicate")
+        # done tasks do not block; a different goal in the same area is fine
+        self.assertEqual(director.process_review(review_with(task()), [t for t in self.OPEN if t["status"] != "done"])["status"], "ok")
+        other = task(task_id="GD-LOOP-010", area="핵심 게임 루프 및 조작", goal="튜토리얼 첫 30초 안내 추가")
+        self.assertEqual(director.process_review(review_with(other), self.OPEN)["status"], "ok")
+
+    def test_registry_marks_unmerged_swap_as_not_done(self):
+        ids = {t["task_id"]: t["status"] for t in director.open_tasks()}
+        self.assertEqual(ids.get("GD-02A-SWAP"), "in_review")
+        ctx, _ = director.load_context()
+        self.assertIn("완료 아님", ctx)
+
+    def test_context_priority_truncation_and_missing_docs(self):
+        text, rep = director.load_context()
+        self.assertEqual(rep["docs_included"][0], "docs/GAME_STATE.md")
+        self.assertLessEqual(len(text), director.CONTEXT_MAX_CHARS)
+        small, rep2 = director.load_context(max_chars=2500)
+        self.assertLessEqual(len(small), 2500)
+        self.assertTrue(rep2["docs_truncated"])
+        self.assertIn("근거 부족", small)
+        _, rep3 = director.load_context(read=lambda p: None if p == "docs/ART_DIRECTION.md" else "x")
+        self.assertEqual(rep3["docs_missing"], ["docs/ART_DIRECTION.md"])
+
+    def test_input_cap_with_bot_context_and_huge_diff(self):
+        files = [("M", "game/scenes/f%02d.gd" % i) for i in range(40)]
+        _, _, stdout, http, _ = run(git=FakeGit(files=files, diff_size=20000))
+        p = http.openai_calls()[0]["payload"]
+        self.assertLessEqual(len(p["instructions"]) + len(p["input"]), 30000)
+        text = p["input"]
+        self.assertLess(text.index("봇 측정 데이터"), text.index("프로젝트 상태 문서"))
+        self.assertLess(text.index("프로젝트 상태 문서"), text.index("변경 내용"))
+        report = json.loads(stdout.split("REVIEW_INPUT ")[1].splitlines()[0])
+        self.assertGreater(report["chars_context"], 0)
+        self.assertNotIn("{\"task\"", p["instructions"])  # review mode issues no task (plan mode does)
+
+    def test_dry_run_with_director_context_makes_zero_calls(self):
+        code, summary, stdout, http, _ = run(["--dry-run"])
+        self.assertEqual(code, 0)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn("상태 문서 (2순위)", summary)
+
+
+def write_registry(content):
+    d = tempfile.mkdtemp(prefix="reg-")
+    _TMP_DIRS.append(d)
+    path = os.path.join(d, "TASKS.json")
+    if content is not None:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
+    return path
+
+
+PLAN_NO_CHANGES = dict(DIRECTOR_MODE="plan", BASE_REF="", BEFORE_SHA="", BOT_RESULTS_DIR="", BOT_EXPECTED_SEEDS="")
+
+
+class PlanMode(unittest.TestCase):
+    """PR #6 review: review/plan separation, approval policy, registry safety."""
+
+    def test_plan_runs_without_code_changes_base_or_bot_data(self):
+        http = FakeHttp(review_text=review_with(task()))
+        code, summary, stdout, http, git = run(e=env(**PLAN_NO_CHANGES), http=http, git=FakeGit(files=[], has_parent=False))
+        self.assertEqual(code, 0)
+        calls = http.openai_calls()
+        self.assertEqual(len(calls), 1)
+        p = calls[0]["payload"]
+        self.assertIn("[plan 모드]", p["instructions"])
+        self.assertIn("'미검증'", p["instructions"])
+        self.assertIn("프로젝트 상태 문서", p["input"])
+        self.assertIn("봇 측정 데이터: 없음", p["input"])
+        self.assertNotIn("변경 내용 (git diff", p["input"])
+        self.assertLessEqual(len(p["instructions"]) + len(p["input"]), 30000)
+        self.assertFalse(any(c[0] == "diff" for c in git.calls), "plan mode never reads the code diff")
+        issue = http.issue_creates()[0]["payload"]
+        self.assertIn("<!-- game-director-plan:%s -->" % HEAD, issue["body"])
+        self.assertIn("plan", issue["title"])
+        self.assertIn("자동 구현 후보: GD-FB-001", issue["body"])
+
+    def test_plan_uses_same_commit_bot_data_when_available(self):
+        http = FakeHttp(review_text=review_with(task()))
+        run(e=env(DIRECTOR_MODE="plan"), http=http)
+        self.assertIn("봇 측정 데이터 (커밋", http.openai_calls()[0]["payload"]["input"])
+
+    def test_dedup_is_per_mode(self):
+        plan_marker = "<!-- game-director-plan:%s -->" % HEAD
+        review_marker = "<!-- game-director-commit:%s -->" % HEAD
+        http = FakeHttp(issues=[{"number": 1, "body": plan_marker, "html_url": "p"}], review_text=review_with(task()))
+        code, summary, _, http, _ = run(e=env(**PLAN_NO_CHANGES), http=http)
+        self.assertEqual(http.openai_calls(), [])                       # plan already done
+        http = FakeHttp(issues=[{"number": 1, "body": plan_marker, "html_url": "p"}])
+        run(http=http)
+        self.assertEqual(len(http.openai_calls()), 1)                    # review not blocked by plan
+        http = FakeHttp(issues=[{"number": 2, "body": review_marker, "html_url": "r"}], review_text=review_with(task()))
+        run(e=env(**PLAN_NO_CHANGES), http=http)
+        self.assertEqual(len(http.openai_calls()), 1)                    # plan not blocked by review
+
+    def test_review_mode_issues_no_task(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "t.json")
+        _TMP_DIRS.append(os.path.dirname(out))
+        http = FakeHttp(review_text=review_with(task()))
+        _, summary, stdout, http, _ = run(e=env(DIRECTOR_TASK_OUT=out), http=http)
+        self.assertNotIn("DIRECTOR_TASK", stdout)
+        self.assertFalse(os.path.exists(out))
+        self.assertIn("[review 모드]", http.openai_calls()[0]["payload"]["instructions"])
+
+    def test_plan_dry_run_zero_calls(self):
+        code, summary, stdout, http, _ = run(["--dry-run", "--mode", "plan"], env(BASE_REF="", BEFORE_SHA="", BOT_RESULTS_DIR=""),
+                                             git=FakeGit(files=[], has_parent=False))
+        self.assertEqual(code, 0)
+        self.assertEqual(http.openai_calls(), [])
+        self.assertIn("평가 입력 (plan)", summary)
+
+    # --- approval policy ---
+    def test_conflicting_or_unclear_tasks_wait_for_approval(self):
+        conflicts = (task(goal="게임 오버 조건을 부모 사망으로 바꾼다"),
+                     task(scope=["QA_RULES.md 규칙 수정", "enemy.gd"]),
+                     task(goal="최종 아트 스타일 확정 후 전체 교체"),
+                     task(goal="상점 결제 기능 추가", decision_category="content_in_scope"),
+                     task(goal="핵심 규칙을 변경해 아기 무적 제거"))
+        for t in conflicts:
+            r = director.process_review(review_with(t), [])
+            self.assertEqual(r["route"], "approval_pending", t["goal"])
+            self.assertFalse(r["execution_permitted"])
+        evidence_only = task(problem_evidence=["GDD.md 3-4 에 따르면 피격 피드백 부족"])
+        self.assertEqual(director.process_review(review_with(evidence_only), [])["route"], "auto_candidate")
+
+    def test_model_classification_never_grants_execution(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="dt-"), "t.json")
+        _TMP_DIRS.append(os.path.dirname(out))
+        run(e=env(DIRECTOR_TASK_OUT=out, **PLAN_NO_CHANGES), http=FakeHttp(review_text=review_with(task())),
+            git=FakeGit(files=[], has_parent=False))
+        with open(out, encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual(rec["route"], "auto_candidate")
+        self.assertIs(rec["execution_permitted"], False)
+        self.assertTrue(any("실행 권한 없음" in n for n in rec["notes"]))
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "DECISIONS.md"), encoding="utf-8") as f:
+            self.assertIn("AUTO-04 요구사항", f.read())
+
+    # --- registry safety ---
+    def test_registry_errors_stop_issuance(self):
+        cases = {
+            "missing": write_registry(None),
+            "bad json": write_registry("{not json"),
+            "no tasks array": write_registry({"items": []}),
+            "item missing field": write_registry({"tasks": [{"task_id": "GD-X-1", "area": "UI/UX", "status": "open"}]}),
+            "bad status": write_registry({"tasks": [{"task_id": "GD-X-1", "area": "UI/UX", "goal": "g", "status": "maybe"}]}),
+            "duplicate id": write_registry({"tasks": [{"task_id": "GD-X-1", "area": "UI/UX", "goal": "g", "status": "open"}] * 2}),
+        }
+        for name, path in cases.items():
+            http = FakeHttp(review_text=review_with(task()))
+            code, summary, stdout, http, _ = run(e=env(DIRECTOR_TASKS_PATH=path, **PLAN_NO_CHANGES), http=http,
+                                                 git=FakeGit(files=[], has_parent=False))
+            self.assertEqual(code, 1, name)
+            self.assertEqual(http.openai_calls(), [], name)
+            self.assertEqual(http.issue_creates(), [], name)
+            self.assertIn("과제 등록부 오류", summary, name)
+        self.assertEqual(director.process_review(review_with(task()), [], "과제 등록부 없음")["status"], "registry_error")
+
+    def test_unreadable_registry_is_an_error_not_empty(self):
+        d = tempfile.mkdtemp(prefix="reg-")
+        _TMP_DIRS.append(d)
+        tasks, err = director.load_registry(path=d)  # a directory: exists but is not a readable file
+        self.assertEqual(tasks, [])
+        self.assertIsNotNone(err)
+
+    def test_empty_registry_is_valid_and_issues(self):
+        path = write_registry({"tasks": []})
+        self.assertEqual(director.load_registry(path=path), ([], None))
+        http = FakeHttp(review_text=review_with(task()))
+        code, _, _, http, _ = run(e=env(DIRECTOR_TASKS_PATH=path, **PLAN_NO_CHANGES), http=http,
+                                  git=FakeGit(files=[], has_parent=False))
+        self.assertEqual(code, 0)
+        self.assertIn("자동 구현 후보", http.issue_creates()[0]["payload"]["body"])
+
+    def test_workflow_plan_mode_never_measures(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "game-ai-review.yml")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        gate = text.split("bot-measure:")[1].split("uses:")[0]
+        self.assertIn("!= 'plan'", gate)
+        self.assertIn('--mode "$MODE"', text)
+        self.assertIn("DIRECTOR_MODE:", text)
 
 
 class DryRunAndUsage(unittest.TestCase):

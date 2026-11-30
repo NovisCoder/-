@@ -1,0 +1,98 @@
+name: Autonomous Developer (AUTO-04)
+
+# GPT 디렉터 plan 실행이 만든 director-task.json 을 받아 과제 1건을 검증하고 (기본) dry-run 합니다.
+# - 수동 실행(workflow_dispatch)만. 예약·push·자동 반복 실행 없음. 실패해도 자동 재시도 없음.
+# - 실제 Claude 호출은 비활성: agent=claude 는 tools/dev_agent.py 실행 정책에서 차단됩니다
+#   (사용자 승인·인증 Secret·예산 상한 확정 후 별도 PR 로 활성화).
+# - main 직접 커밋·자동 병합 없음. dry_run 해제 + mock 에이전트일 때만 task/<id> 브랜치 push 와 초안 PR 요청.
+#   (GITHUB_TOKEN 으로 만든 PR 은 다른 워크플로를 실행시키지 않으므로 이 워크플로 안에서 Godot 테스트를 직접 실행)
+on:
+  workflow_dispatch:
+    inputs:
+      plan_run_id:
+        description: 'director-task artifact 를 만든 Game Director Review (mode=plan) 실행 ID'
+        type: string
+        required: true
+      agent:
+        description: 'mock: 비용 없는 모킹 에이전트 / claude: 실제 Claude (현재 정책상 차단)'
+        type: choice
+        options: [mock, claude]
+        default: mock
+      dry_run:
+        description: 'dry-run: 검증만 하고 브랜치·커밋·PR 을 만들지 않음'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write       # task/<id> 브랜치 push (dry-run 이 아닐 때만)
+  pull-requests: write  # 초안 PR 생성 (병합 권한은 사용하지 않음)
+  issues: write         # 과제별 영구 실행 기록 Issue (label studio-task-ledger)
+  actions: read         # plan 실행 정보·artifact 조회
+
+concurrency:
+  group: autonomous-developer  # 저장소 전체에서 한 번에 한 과제만
+  cancel-in-progress: false
+
+jobs:
+  unit-tests:
+    name: Unit tests (mocked, no network)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tools -p "test_*.py" -v
+
+  develop:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download director-task (from the given plan run only)
+        uses: actions/download-artifact@v4
+        with:
+          name: director-task
+          path: task-in
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Install Godot (quality gates run here, only when not a dry-run)
+        if: ${{ !inputs.dry_run }}
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: false
+
+      # 실제 저장 파일 불변 검사가 의미 있도록 기준 save.cfg 를 미리 만들어 둠 (러너는 매번 새 환경)
+      - name: Place a sentinel save.cfg (checked unchanged by the quality gates)
+        if: ${{ !inputs.dry_run }}
+        run: |
+          d="$HOME/.local/share/godot/app_userdata/아기를 지켜라"
+          mkdir -p "$d"
+          printf '[sentinel]\nrun="%s"\n' "$GITHUB_RUN_ID" > "$d/save.cfg"
+
+      - name: Run the developer pipeline (one task, no retry)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+          AGENT: ${{ inputs.agent }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          python3 tools/dev_agent.py --task task-in/director-task.json --plan-run-id "$PLAN_RUN_ID" \
+            --agent "$AGENT" --dry-run "$DRY_RUN" --out studio-runs
+
+      - name: Upload run log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-agent-run
+          path: |
+            studio-runs
+            gate-results
+          if-no-files-found: ignore
+          retention-days: 30

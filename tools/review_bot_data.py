@@ -209,7 +209,7 @@ def find_bot_artifact(repo, sha, token, http):
     return str(candidates[0][1] or "")
 
 
-def precheck(repo, sha, token, http, force=False, find_issue=None):
+def precheck(repo, sha, token, http, force=False, find_issue=None, mode="review"):
     """Decide before any bot measurement (GitHub API only, no OpenAI cost).
 
     Returns {"reviewed": bool, "issue_url": str, "run_id": str}.
@@ -220,7 +220,7 @@ def precheck(repo, sha, token, http, force=False, find_issue=None):
         find_issue = qa_review.find_existing_issue
     if not (repo and token):
         return {"reviewed": False, "issue_url": "", "run_id": ""}  # nothing to query without credentials
-    existing = find_issue(sha, repo, token, http)
+    existing = find_issue(sha, repo, token, http, mode)  # per-mode dedup (review / plan)
     if existing and not force:
         return {"reviewed": True, "issue_url": existing["html_url"], "run_id": ""}
     return {"reviewed": False, "issue_url": existing["html_url"] if existing else "",
@@ -235,13 +235,14 @@ def main(argv=None):
     pc = sub.add_parser("precheck", help="already-reviewed check + reusable bot artifact, as GITHUB_OUTPUT lines")
     pc.add_argument("--sha", required=True)
     pc.add_argument("--force", default="false")
+    pc.add_argument("--mode", default="review", choices=("review", "plan"))
     args = parser.parse_args(argv)
     import qa_review  # lazy: request_json + redaction
     repo, token = os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GH_TOKEN", "")
     if args.cmd == "precheck":
         try:
             result = precheck(repo, args.sha, token, qa_review.request_json,
-                              force=str(args.force).lower() == "true")
+                              force=str(args.force).lower() == "true", mode=args.mode)
         except Exception as error:
             # Cannot tell whether it was reviewed: do not measure; the review step re-checks and reports.
             print("precheck failed: " + qa_review.redact(str(error))[:300], file=sys.stderr)

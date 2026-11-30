@@ -1,0 +1,120 @@
+{
+  "_doc": "게임별 설정 (AUTO-04). 공통 실행 엔진(tools/dev_agent.py, tools/task_registry.py)은 게임 고유 값을 이 파일에서만 읽는다. 이 파일·도구·워크플로·기준 문서는 자동 개발 에이전트가 수정할 수 없다(protected_paths).",
+  "project": {
+    "name": "protect-the-baby",
+    "engine": "godot-4.7.2",
+    "project_dir": "game",
+    "base_branch": "main"
+  },
+  "quality": {
+    "_doc": "필수 품질 검증 (모두 통과해야 PR 요청). 기존 Godot QA 재사용: tools/quality_gate.sh -> run_godot_tests.sh, bot_metrics.py. invariant_files 는 검증 전후 해시가 같아야 함 (실제 저장 파일).",
+    "gates": [
+      {
+        "name": "script_errors",
+        "command": [
+          "bash",
+          "tools/quality_gate.sh",
+          "validate"
+        ],
+        "timeout_sec": 600
+      },
+      {
+        "name": "godot_tests",
+        "command": [
+          "bash",
+          "tools/quality_gate.sh",
+          "tests"
+        ],
+        "timeout_sec": 1800
+      },
+      {
+        "name": "bot_repro_same_seed",
+        "command": [
+          "bash",
+          "tools/quality_gate.sh",
+          "repro"
+        ],
+        "timeout_sec": 2700
+      }
+    ],
+    "invariant_files": [
+      "~/.local/share/godot/app_userdata/아기를 지켜라/save.cfg",
+      "%APPDATA%/Godot/app_userdata/아기를 지켜라/save.cfg"
+    ]
+  },
+  "agent_context_docs": [
+    "CLAUDE.md",
+    "docs/GDD.md",
+    "QA_RULES.md",
+    "docs/GAME_STATE.md",
+    "docs/QUALITY_GATE.md",
+    "docs/ART_DIRECTION.md",
+    "docs/DECISIONS.md"
+  ],
+  "intake": {
+    "trusted_workflow": ".github/workflows/game-ai-review.yml",
+    "trusted_branch": "main",
+    "trusted_events": [
+      "workflow_dispatch"
+    ],
+    "registry_path": "docs/TASKS.json",
+    "max_commits_behind": 20,
+    "max_task_age_days": 7,
+    "ledger_label": "studio-task-ledger"
+  },
+  "paths": {
+    "branch_prefix": "task/",
+    "allowed": [
+      "game/",
+      "docs/GAME_STATE.md"
+    ],
+    "protected": [
+      "QA_RULES.md",
+      "CLAUDE.md",
+      "docs/GDD.md",
+      "docs/DECISIONS.md",
+      "docs/AI_BUDGET.md",
+      "docs/TASKS.json",
+      "docs/QUALITY_GATE.md",
+      "docs/ART_DIRECTION.md",
+      ".github/",
+      "tools/",
+      "studio.config.json",
+      "game/tests/test_save_guard.gd",
+      "game/project.godot",
+      "game/export_presets.cfg",
+      "*.env",
+      ".env*",
+      "*.key",
+      "*.pem",
+      "*secret*",
+      "*credential*"
+    ],
+    "rule_sensitive": [
+      "game/autoload/",
+      "game/data/"
+    ]
+  },
+  "limits": {
+    "max_runs_per_task": 1,
+    "max_duration_sec": 1800,
+    "max_turns": 30,
+    "max_cost_usd": null,
+    "max_changed_files": 15,
+    "max_diff_lines": 1500
+  },
+  "execution": {
+    "enabled": false,
+    "agent": "mock",
+    "real_agent_approved": false,
+    "budget_approved": false,
+    "allowed_categories": [
+      "bug_fix",
+      "content_in_scope",
+      "balance_tuning",
+      "ui_ux",
+      "art_sound_draft",
+      "test_performance"
+    ]
+  }
+}

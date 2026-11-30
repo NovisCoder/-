@@ -1,0 +1,12 @@
+{
+  "_doc": "AI 게임 디렉터 과제 등록부. status: open | in_progress | in_review | done | blocked. 미완료(open/in_progress/in_review/blocked) 과제와 겹치는 과제는 새로 발행하지 않는다. tools/director.py 가 읽는다.",
+  "tasks": [
+    {
+      "task_id": "GD-02A-SWAP",
+      "area": "핵심 게임 루프 및 조작",
+      "goal": "부모·아기 동행형 실시간 스왑 MVP (Q 교대, 동행 면역·피해 30%, 아기 사망 즉시 게임 오버)",
+      "status": "in_review",
+      "branch": "feat/companion-swap"
+    }
+  ]
+}
