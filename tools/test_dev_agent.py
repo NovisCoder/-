@@ -162,12 +162,16 @@ class PipelineCase(unittest.TestCase):
         m.update(over)
         return m
 
-    def go(self, agent=None, record=None, meta=None, dry_run=False, run_id="1001"):
+    def go(self, agent=None, record=None, meta=None, dry_run=False, run_id="1001", approved_digest=None):
         agent = agent or dev_agent.MockAgent(writes={"game/scenes/pause_menu.gd": "extends Control\n"})
         self.agent = agent
+        record = record or self.record()
+        if approved_digest is None:
+            approved_digest = dev_agent.approval_digest(REPO, record, agent.name)
         ledger = run_ledger.Ledger(self.store, clock=lambda: NOW, redact=dev_agent.redact)
-        return dev_agent.run(record or self.record(), meta or self.meta(), self.cfg, self.root, agent, REPO, self.gh,
-                             run_id, self.out, ledger, dry_run=dry_run, clock=lambda: NOW)
+        return dev_agent.run(record, meta or self.meta(), self.cfg, self.root, agent, REPO, self.gh,
+                             run_id, self.out, ledger, dry_run=dry_run, clock=lambda: NOW,
+                             approved_digest=approved_digest)
 
     def assert_clean_main(self):
         self.assertEqual(run_git(self.root, "rev-parse", "--abbrev-ref", "HEAD"), "main")
@@ -195,10 +199,42 @@ class HappyPath(PipelineCase):
         self.assertTrue(os.path.isfile(log["log_path"]))
 
     def test_dry_run_has_no_side_effects(self):
-        log = self.go(dry_run=True)
+        log = self.go(dry_run=True, approved_digest="")
         self.assertEqual(log["status"], "dry_run_ok")
         self.assertEqual(self.agent.calls, 0)
         self.assertEqual(self.gh.pushed + self.gh.created, [])
+        self.assert_clean_main()
+
+    def test_dry_run_code_authorizes_exact_task_once(self):
+        preview = self.go(dry_run=True, approved_digest="")
+        digest = preview["planned"]["approval_digest"]
+        log = self.go(approved_digest=digest, run_id="2002")
+        self.assertEqual(log["status"], "pr_requested", log["problems"])
+        self.assertEqual(self.agent.calls, 1)
+        replay = self.go(approved_digest=digest, run_id="3003")
+        self.assertEqual(replay["status"], "rejected")
+        self.assertEqual(self.agent.calls, 0)
+        self.assertEqual(self.store.state()["runs"], 1)
+
+    def test_missing_or_mismatched_approval_never_claims(self):
+        digest = dev_agent.approval_digest(REPO, self.record(), "mock")
+        changed = self.record(task=task(goal="일시정지 메뉴 버튼 글자 크기 개선"))
+        for record, code in ((self.record(), ""), (changed, digest)):
+            log = self.go(record=record, approved_digest=code)
+            self.assertEqual(log["status"], "approval_pending", log["problems"])
+            self.assertEqual(self.agent.calls, 0)
+            self.assertFalse(self.store.issues)
+            self.assert_clean_main()
+
+    def test_approval_cannot_run_on_newer_checkout(self):
+        record, meta = self.record(), self.meta()
+        digest = dev_agent.approval_digest(REPO, record, "mock")
+        run_git(self.root, "commit", "--allow-empty", "-qm", "new base")
+        self.head = run_git(self.root, "rev-parse", "HEAD")
+        log = self.go(record=record, meta=meta, approved_digest=digest)
+        self.assertEqual(log["status"], "approval_pending", log["problems"])
+        self.assertEqual(self.agent.calls, 0)
+        self.assertFalse(self.store.issues)
         self.assert_clean_main()
 
 

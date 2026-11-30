@@ -52,7 +52,7 @@
 | `tools/run_godot_tests.sh` | CI용 테스트 실행기 (PASS/FAIL·SCRIPT ERROR·시간 초과 판정) |
 | `tools/qa_review.py` | AI 게임 디렉터 평가 스크립트 |
 | `.github/workflows/godot-qa.yml` | 기본 QA: PR·main push·수동 실행 |
-| `.github/workflows/game-ai-review.yml` | AI 평가: 수동 실행·`v*` 태그만. 기본 QA와 분리 |
+| `.github/workflows/game-ai-review.yml` | AI 평가: 수동 실행과 별도 유료 승인. 기본 QA와 분리 |
 | `tools/dev_agent.py`, `tools/task_registry.py`, `tools/run_ledger.py` | 자동 개발 파이프라인 공통 엔진 (게임 고유 값 하드코딩 금지). 과제별 영구 실행 기록은 GitHub Issue(label `studio-task-ledger`) |
 | `tools/quality_gate.sh` | 자동 개발 결과 필수 검증: SCRIPT ERROR·전체 테스트·같은 시드 봇 재현성 (기존 QA 재사용) |
 | `studio.config.json` | 게임별 설정: 테스트 명령, 허용·보호·규칙 민감 경로, 한도, 실행 정책 |
