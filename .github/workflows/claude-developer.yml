@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       plan_run_id:
-        description: 'director-task artifact 를 만든 Game Director Review (mode=plan) 실행 ID'
+        description: 'director-task를 만든 Register development task 또는 Game Director Review (plan) 실행 ID'
         type: string
         required: true
       agent:

@@ -234,7 +234,8 @@ def _norm_path(p):
 def verify_source(record, meta, cfg, repo):
     """The task file must come from the trusted plan workflow run on the trusted branch, same commit."""
     intake, problems = cfg["intake"], []
-    if _norm_path(meta.get("path")) != intake["trusted_workflow"]:
+    workflow = _norm_path(meta.get("path"))
+    if not workflow or workflow not in (intake["trusted_workflow"], intake.get("trusted_manual_workflow")):
         problems.append("신뢰할 수 없는 워크플로: %r" % meta.get("path"))
     if meta.get("repository") != repo:
         problems.append("저장소 불일치: %r" % meta.get("repository"))

@@ -19,3 +19,32 @@
 승인 코드는 저장소, 기준 커밋, 과제 명세, 에이전트를 묶는다. 조건이 바뀌면 새 계획과 승인이 필요하다. 실행 기록에 과제가 등록되면 품질 검증이 실패한 경우에도 다시 사용할 수 없다.
 
 GitHub Actions의 `Task approval integration (no paid calls)`에서 테스트 과제로 승인 코드 발급, 1회 실행, 재사용 거절을 확인할 수 있다. 임시 Git 저장소와 모의 에이전트·GitHub를 사용하며, 모델 키나 계획 실행 ID를 요구하지 않는다. 관련 파일의 PR에서 자동 실행되며 Actions 화면에서 수동 실행할 수도 있다.
+
+### 모델 호출 없이 과제 등록
+
+1. 저장소 소유자가 **Actions → Register development task (no model calls) → Run workflow**를 열고 기본 브랜치 `main`을 고른다.
+2. `task_json`에 검토할 명세 한 건을 입력한다. 아래 예시의 ID, 목표, 범위, 검증 조건을 실제 과제에 맞게 수정한다.
+3. 실행이 성공하면 실행 URL 끝의 숫자를 복사한다. **Autonomous Developer (AUTO-04) → Run workflow**에서 `main`, `agent: mock`, `dry_run: true`를 선택하고 그 번호를 `plan_run_id`에 넣는다. Summary의 기준 커밋과 승인 코드는 앞 절의 절차로 검토한다.
+
+등록은 과제 결과물만 저장한다. 실행 기록과 변경 요청은 승인 이후의 별도 단계다. 핵심 규칙 변경으로 분류된 과제는 `approval_pending`에 머무른다. `requires_user_approval`은 핵심 결정의 검토 필요 여부이며, 모든 실행에 필요한 과제별 승인 코드는 별도로 적용된다.
+
+```json
+{
+  "task_id": "GD-UX-901",
+  "area": "UI/UX",
+  "problem_evidence": ["HUD 도움말 문구가 길어 읽기 어렵다"],
+  "goal": "HUD 도움말 문구를 짧고 명확하게 다듬는다",
+  "priority": "P2",
+  "player_experience": "도움말을 빠르게 읽을 수 있다",
+  "scope": ["HUD 도움말 문구 편집"],
+  "out_of_scope": ["전투 수치와 캐릭터 동작"],
+  "done_criteria": ["도움말 문구를 확인할 수 있다"],
+  "verification": ["Godot 씬 검사와 자동 테스트"],
+  "prerequisites": [],
+  "requires_user_approval": false,
+  "decision_category": "ui_ux",
+  "submission": "PR",
+  "allowed_paths": ["game/scenes/ui/"],
+  "forbidden_paths": []
+}
+```

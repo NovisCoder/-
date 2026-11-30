@@ -290,6 +290,13 @@ def process_review(review_text, tasks=None, registry_error=None):
     task, error = extract_task(review_text)
     if error:
         return _result("missing", [error])
+    return process_task(task, tasks)
+
+
+def process_task(task, tasks):
+    """Validate and classify an already parsed task against open tasks."""
+    if not isinstance(task, dict):
+        return _result("invalid", ["과제는 JSON 객체여야 합니다"])
     problems = validate_task(task)
     if problems:
         return _result("invalid", problems, task)

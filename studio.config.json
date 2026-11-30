@@ -53,6 +53,7 @@
   ],
   "intake": {
     "trusted_workflow": ".github/workflows/game-ai-review.yml",
+    "trusted_manual_workflow": ".github/workflows/manual-task.yml",
     "trusted_branch": "main",
     "trusted_events": [
       "workflow_dispatch"
