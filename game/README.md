@@ -4,7 +4,7 @@
 > 이 README 는 단계별 개발 기록이며, 최신 내용이 위에 있습니다.
 >
 > 여는 방법: Godot 4.7.2 프로젝트 관리자 → 가져오기 → `project.godot` 선택.
-> 자동 테스트: `tests/` 폴더 (`docs/GDD.md` 8장).
+> 자동 테스트: `tests/` 폴더 (`docs/GDD.md` 5-4).
 
 ---
 
