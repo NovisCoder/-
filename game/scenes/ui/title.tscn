@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/ui/title.gd" id="1_title"]
 [ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="2_bold"]
 [ext_resource type="Theme" path="res://assets/ui_theme.tres" id="9_theme"]
+[ext_resource type="Script" path="res://scenes/ui/display_settings.gd" id="10_display"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_parent"]
 
@@ -25,7 +26,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.13, 0.17, 0.15, 1)
+color = Color(0.11, 0.19, 0.17, 1)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -146,3 +147,14 @@ theme_override_colors/font_color = Color(0.7, 0.75, 0.72, 1)
 theme_override_font_sizes/font_size = 16
 text = "WASD 또는 방향키로 이동 · 공격은 자동\n적을 피하고 보석을 모아 오래 버티세요."
 horizontal_alignment = 1
+
+[node name="DisplaySettingsButton" type="Button" parent="Center/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "화면 설정"
+
+[node name="DisplaySettings" type="AcceptDialog" parent="."]
+visible = false
+theme = ExtResource("9_theme")
+script = ExtResource("10_display")
