@@ -30,6 +30,7 @@ import argparse
 import datetime
 import fnmatch
 import glob
+import hashlib
 import json
 import os
 import re
@@ -266,6 +267,15 @@ def verify_record(record):
         raise Stop("approval_pending", ["승인 대기 과제 → 실행하지 않음 (기록 %r, 재분류 %r)" % (record.get("route"), route)]
                    + [n for n in notes if "실행 권한" not in n])
     return task
+
+
+def approval_digest(repo, record, agent):
+    """Bind a manual approval to one repository, base commit, task spec and agent."""
+    payload = json.dumps(
+        {"repository": repo, "commit": record["commit"], "task": record["task"], "agent": agent},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def check_intake(task, record, meta, reg, cfg, root, github, prior_runs, clock, ledger):
@@ -563,7 +573,7 @@ LEDGER_STATUS = {"pr_requested": "in_review"}  # anything else that started -> b
 
 # ---- pipeline ------------------------------------------------------------------------------------
 def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, ledger, dry_run=True, clock=None,
-        monotonic=None):
+        monotonic=None, approved_digest=""):
     """Run the pipeline once. Returns the run log dict (also written to out_dir).
 
     ledger: run_ledger.Ledger (persistent, survives CI resets). Unreadable -> nothing runs.
@@ -609,13 +619,21 @@ def run(record, meta, cfg, root, agent, repo, github, run_id, out_dir, ledger, d
         step("실행 기록·중복·동시 실행·선행 작업·stale 확인 통과")
         check_policy(task, cfg, agent)
         step("실행 정책 통과 (에이전트 %s)" % agent.name)
+        if git(root, "rev-parse", "HEAD") != record["commit"]:
+            raise Stop("approval_pending", "과제 기준 커밋과 현재 HEAD가 다름 → 현재 커밋에서 과제 재발행 필요")
+        digest = approval_digest(repo, record, agent.name)
         prompt = build_prompt(task, cfg, record, task_allowed, task_forbidden)
         log["branch"] = branch
         if dry_run:
             log["planned"] = {"branch": branch, "base": cfg["project"]["base_branch"], "prompt_chars": len(prompt),
+                              "base_commit": record["commit"], "approval_digest": digest,
                               "quality_gates": [g["name"] for g in cfg["quality"].get("gates", [])]}
             raise Stop("dry_run_ok", "dry-run: 브랜치·커밋·등록부·실행 기록·PR 변경 없음")
 
+        if approved_digest != digest:
+            raise Stop("approval_pending", "승인 코드가 없거나 현재 과제·기준 커밋·에이전트와 일치하지 않음")
+        log["approval_digest"] = digest
+        step("과제별 승인 범위 일치")
         if git(root, "status", "--porcelain"):
             raise Stop("blocked", "작업 트리가 깨끗하지 않음 → 실행 중단")
         try:
@@ -736,6 +754,9 @@ def summary_md(log):
     lines = ["### 자동 개발 실행: %s — %s" % (log.get("task_id") or "-", log["status"]),
              "- 에이전트: %s / dry-run: %s / 유료 호출: %d회" % (log["agent"], log["dry_run"], log["paid_calls"])]
     lines.append("- 실행 기록(Issue): %s" % (log.get("ledger") or "확인 전 중단"))
+    if log.get("planned"):
+        lines.append("- 승인할 기준 커밋: `%s`" % log["planned"]["base_commit"])
+        lines.append("- 승인 코드: `%s`" % log["planned"]["approval_digest"])
     lines += ["- " + s for s in log["steps"]] + ["- ⛔ " + p for p in log["problems"]]
     if log.get("pr"):
         lines.append("- PR: %s" % log["pr"])
@@ -751,7 +772,8 @@ def main(argv=None):
     ap.add_argument("--config", default=os.path.join(ROOT, DEFAULT_CONFIG))
     ap.add_argument("--agent", choices=("mock", "claude"), default="mock")
     ap.add_argument("--mock-script", default="", help="JSON {writes:{path:content}} for the mock agent")
-    ap.add_argument("--dry-run", default="true")
+    ap.add_argument("--dry-run", choices=("true", "false"), default="true")
+    ap.add_argument("--approval-digest", default="", help="Approval code from the dry-run summary")
     ap.add_argument("--out", default=os.path.join(ROOT, "studio-runs"))
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
@@ -773,7 +795,7 @@ def main(argv=None):
         return 1
     ledger = run_ledger.Ledger(gh.ledger_store(cfg["intake"]["ledger_label"]), redact=redact)
     log = run(record, meta, cfg, ROOT, agent, args.repo, gh, os.environ.get("GITHUB_RUN_ID", "local"), args.out,
-              ledger, dry_run=str(args.dry_run).lower() == "true")
+              ledger, dry_run=args.dry_run == "true", approved_digest=args.approval_digest.strip())
     md = summary_md(log)
     print(md)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

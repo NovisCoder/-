@@ -492,6 +492,14 @@ class SeedCompositionAndPrecheck(unittest.TestCase):
         self.assertIn("outputs.run_id == ''", gate)         #    reusable results -> no measurement
         self.assertIn("precheck_failed != 'true'", gate)
         self.assertIn("review_bot_data.py precheck", text)
+        triggers = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("workflow_dispatch:", triggers)
+        self.assertNotIn("\n  push:", triggers)
+        for key in ("OPENAI_API_KEY:", "DRY_RUN:"):
+            setting = next(line for line in text.splitlines() if line.strip().startswith(key))
+            for condition in ("workflow_dispatch", "inputs.approve_paid_call", "repository.owner.id",
+                              "repository.default_branch", "github.run_attempt == 1"):
+                self.assertIn(condition, setting)
 
 
 import director  # noqa: E402
