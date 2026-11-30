@@ -10,10 +10,38 @@
 | `QA_RULES.md` | 확정된 핵심 게임 규칙과 AI 게임 디렉터 평가 기준 (`tools/qa_review.py` 가 읽음) |
 | `CHANGELOG.md` | 버전별 변경 기록 (이 파일 하나만 유지) |
 | `docs/BOT_METRICS.md` | 자동 플레이 봇 결과 JSON 스키마·재현성 비교 기준 |
+| `docs/GAME_STATE.md` | 영역별 현재 구현 상태 (AI 디렉터 입력, main 기준. 브랜치 작업은 완료로 적지 않음) |
+| `docs/ROADMAP.md`, `docs/TASKS.json` | 마일스톤, 과제 등록부 (미완료 과제는 재발행 금지) |
+| `docs/QUALITY_GATE.md`, `docs/ART_DIRECTION.md` | 영역별 품질 기준, 아트 방향·미확정 사항 |
+| `docs/DECISIONS.md`, `docs/AI_BUDGET.md` | 사용자 승인/AI 자율 권한, 비용·자동 실행 제한 |
 | `game/README.md` | 단계별 개발 기록 (과거 이력) |
 
 - 기획 내용(`docs/GDD.md`, `QA_RULES.md`의 규칙)은 GPT 게임 디렉터 검토 없이 변경하지 않습니다. 변경이 필요하면 제안으로 보고합니다.
 - 실제 코드가 동작의 진실 원천이며, 문서와 코드가 다르면 임의로 맞추지 말고 차이를 보고합니다.
+
+## 역할 분담
+
+| 담당 | 역할 |
+| --- | --- |
+| Claude Code (이 파일) | 메인 기능 구현, 씬(`.tscn`)·스크립트(`.gd`) 수정, 로컬 실행·테스트, 에러 디버깅 |
+| Codex (`AGENTS.md`) | 코드·성능·버그 감사와 리뷰 리포트 (지시 없이 Claude 코드를 덮어쓰지 않음) |
+| GPT 게임 디렉터 | 게임성 평가, 기획·명세 (`docs/GDD.md`, `QA_RULES.md`) |
+| 사용자 | 최종 결정, Push·PR·병합 승인 |
+
+- Codex 리뷰 지적은 그대로 반영하지 않고 검토한 뒤, 동의하지 않으면 근거를 남깁니다.
+- GitHub PR 자동 리뷰는 최종 병합 전 품질 검증용이며, 평소 구현·디버깅은 로컬에서 합니다.
+
+## Godot 작업 원칙
+
+- 노드 구조와 시그널 연결의 무결성을 최우선으로 유지합니다.
+  - 노드 이름·경로를 바꾸면 그 노드를 참조하는 `get_node`/`$경로`/`%고유이름`, `.tscn` 의 `[connection]` 항목을 모두 함께 확인합니다.
+  - 코드에서 연결한 시그널은 대상이 먼저 사라질 수 있으면 해제하거나 `CONNECT_ONE_SHOT`/노드 수명에 맞춰 연결합니다.
+  - `.tscn` 을 직접 편집할 때 `ext_resource` id·`uid`·노드 `parent` 경로가 어긋나지 않게 합니다.
+- 코드·씬을 수정한 뒤에는 반드시 컴파일·런타임 에러가 없는지 확인합니다.
+  - 최소: `<godot> --headless --path game --editor --quit` 출력에 `SCRIPT ERROR`/`Parse Error` 가 없을 것
+  - 기능 변경: 관련 `test_step*.gd` 와 봇 1회 실행 (위 "테스트" 참고). Godot MCP 가 연결되어 있으면 실행·로그 확인에 사용합니다.
+  - 확인하지 못했으면 "미검증"으로 보고합니다.
+- 바이너리 에셋(이미지·사운드·폰트), `.import`, `game/.godot/`, 빌드 결과물, 임시 파일은 수정하지 않습니다. 스크립트와 씬 위주로 작업합니다.
 
 ## 저장소 구조
 
@@ -25,6 +53,10 @@
 | `tools/qa_review.py` | AI 게임 디렉터 평가 스크립트 |
 | `.github/workflows/godot-qa.yml` | 기본 QA: PR·main push·수동 실행 |
 | `.github/workflows/game-ai-review.yml` | AI 평가: 수동 실행·`v*` 태그만. 기본 QA와 분리 |
+| `tools/dev_agent.py`, `tools/task_registry.py`, `tools/run_ledger.py` | 자동 개발 파이프라인 공통 엔진 (게임 고유 값 하드코딩 금지). 과제별 영구 실행 기록은 GitHub Issue(label `studio-task-ledger`) |
+| `tools/quality_gate.sh` | 자동 개발 결과 필수 검증: SCRIPT ERROR·전체 테스트·같은 시드 봇 재현성 (기존 QA 재사용) |
+| `studio.config.json` | 게임별 설정: 테스트 명령, 허용·보호·규칙 민감 경로, 한도, 실행 정책 |
+| `.github/workflows/claude-developer.yml` | 자동 개발: 수동 실행만, 기본 dry-run, 실제 Claude 호출 비활성 |
 
 ## 버전 관리
 
@@ -49,6 +81,7 @@
   - CI: Actions → Godot project QA → Run workflow → `run_bot` 체크, `bot_seeds` (기본 1~10)
   - 재현성: 같은 화면에서 `run_repro` 체크, `repro_seeds` (기본 1,2,3) — 같은 시드 2회 실행 비교
   - 게임 코드에서 실제 시계(`Time.get_ticks_*`)로 게임 동작을 정하거나, 연출에 전역 난수를 쓰지 않습니다 (시드 재현성)
+- 도구 전체 테스트(모킹, 네트워크·유료 호출 없음, git 필요): `python3 -m unittest discover -s tools -p "test_*.py"`
 - AI 평가(`tools/qa_review.py`): 테스트 `python3 -m unittest discover -s tools -p "test_qa_review.py"`, 비용 없이 입력 확인 `python3 tools/qa_review.py --dry-run --base <커밋>`. 실제 유료 API 호출은 사용자 승인 후에만.
   봇 데이터는 `BOT_RESULTS_DIR`(시드별 JSON + bot-summary.json, 같은 커밋)만 사용하며, 없거나 실패·커밋 불일치면 API 를 부르지 않습니다 (`tools/review_bot_data.py`).
 - 처음 실행 전 한 번: `<godot> --headless --path game --editor --import --quit`
