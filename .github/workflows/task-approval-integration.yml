@@ -1,0 +1,38 @@
+name: Task approval integration (no paid calls)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/task-approval-integration.yml'
+      - '.github/workflows/claude-developer.yml'
+      - 'studio.config.json'
+      - 'tools/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  approval:
+    name: Verify approval issuance, one-time use and refusal
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # These tests use temporary Git repositories and in-memory GitHub and agent doubles.
+      - name: Run the approval integration scenarios
+        working-directory: tools
+        run: |
+          git --version
+          python3 -B -m unittest -v \
+            test_dev_agent.HappyPath.test_dry_run_code_authorizes_exact_task_once \
+            test_dev_agent.HappyPath.test_missing_or_mismatched_approval_never_claims \
+            test_dev_agent.HappyPath.test_approval_cannot_run_on_newer_checkout \
+            test_dev_agent.PolicyBlocking.test_claude_blocked_while_budget_undecided \
+            test_dev_agent.ExecutionBlocking.test_gate_nonzero_exit_stops_before_pr \
+            test_dev_agent.LedgerPersistence.test_runner_reset_does_not_allow_rerun
