@@ -1,6 +1,7 @@
 extends SceneTree
 # 실제 저장 파일 보호: _initialize 첫 줄에서 테스트 전용 저장 경로로 바꿈 (test_save_guard.gd)
 const SaveGuard = preload("res://tests/test_save_guard.gd")
+const REFERENCE_TIMER_SECONDS := 10.0
 # 12단계 점검: 전환 연출 (슬로모션 + 붉은 테두리 + 카메라 확대·흔들림 + 흰 번쩍임)
 #  A: 정상 전환 흐름과 시간
 #  B: 연출 도중 새 판 시작 → 속도 원래대로, 이전 연출은 무시
@@ -10,6 +11,7 @@ var fails := 0
 var main: Node
 var phase := "A_start"
 var t0 := 0
+var transition_seconds := -1.0
 var saw := {}
 
 func _initialize() -> void:
@@ -37,6 +39,8 @@ func check(name: String, ok: bool) -> void:
 	if not ok: fails += 1
 
 func _physics_process(_delta: float) -> bool:
+	if not main.is_node_ready():
+		return false
 	frame += 1
 	if main and main.is_inside_tree() and main.has_node("GriefPopup"):
 		main.get_node("GriefPopup").enabled = false  # 슬픔 알림은 test_step14
@@ -45,9 +49,14 @@ func _physics_process(_delta: float) -> bool:
 			if frame < 5: return false
 			main.get_node("EnemySpawner").enabled = false
 			check("시작: 속도 1, 테두리 0, 확대 1", Engine.time_scale == 1.0 and vig() == 0.0 and cam().zoom == Vector2.ONE)
-			p().debug_knock_down()
-			t0 = now()
 			phase = "A_slow"
+			# Use an independent timer on the same unscaled idle clock as the transition.
+			var reference_timer := create_timer(REFERENCE_TIMER_SECONDS, true, false, true)
+			gm().state_changed.connect(func(_state: int) -> void:
+				if gm().get_state_name() == "BABY_ACTIVE":
+					transition_seconds = REFERENCE_TIMER_SECONDS - reference_timer.time_left
+			, CONNECT_ONE_SHOT)
+			p().debug_knock_down()
 		"A_slow":
 			if gm().get_state_name() == "PARENT_ACTIVE":
 				saw.slow = saw.get("slow", false) or Engine.time_scale == 0.25
@@ -59,14 +68,14 @@ func _physics_process(_delta: float) -> bool:
 					b()._invincible_left = 0.0
 					saw.baby_blocked = not b().take_damage(10.0)
 				return false
-			var ms := now() - t0
 			check("연출 중 슬로모션 (×0.25)", saw.slow)
 			check("연출 중 is_transitioning", saw.transitioning)
 			check("연출 중에도 아기는 피해 안 받음", saw.baby_blocked)
 			check("붉은 테두리 진해짐 (최대 %.2f)" % saw.max_vig, saw.max_vig > 0.6)
 			check("카메라 확대 (최대 %.2f)" % saw.max_zoom, saw.max_zoom > 1.1)
 			check("카메라 흔들림", saw.shake)
-			check("약 1.2초 뒤 전환 (머리 없는 실행은 시계가 조금 빠를 수 있음) (%d ms)" % ms, ms > 800 and ms < 1700)
+			check("엔진 시간 약 1.2초 뒤 전환 (%.2f초)" % transition_seconds,
+				absf(transition_seconds - 1.2) < 0.2)
 			check("전환 직후 속도 원래대로", Engine.time_scale == 1.0 and not gm().is_transitioning)
 			check("전환 직후 흰 번쩍임", fx().get_node("%Flash").color.a > 0.3)
 			t0 = now()

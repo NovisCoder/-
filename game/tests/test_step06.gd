@@ -3,6 +3,10 @@ extends SceneTree
 const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 6단계 자동 점검: 타이틀 → (엄마·딸 선택) → 플레이 → 부모 쓰러짐 → 아기 쓰러짐 → 결과 → 다시 하기 → 타이틀
 
+const SCENE_CHECKPOINTS := {5: "Title", 10: "Main", 500: "Result", 505: "Main", 625: "Main", 805: "Result", 810: "Title"}
+const MAX_SCENE_WAIT_TICKS := 120
+
+var scene_wait_ticks := 0
 var frame := 0
 var fails := 0
 var mark := 0
@@ -27,6 +31,15 @@ func check(name: String, ok: bool) -> void:
 	if not ok: fails += 1
 
 func _physics_process(_delta: float) -> bool:
+	# Scene changes finish during idle processing. Physics can run several ticks first.
+	var expected_scene: String = SCENE_CHECKPOINTS.get(frame + 1, "")
+	if not expected_scene.is_empty() and scene_name() != expected_scene:
+		scene_wait_ticks += 1
+		if scene_wait_ticks >= MAX_SCENE_WAIT_TICKS:
+			check("씬 전환 시간 초과: %s (현재 %s)" % [expected_scene, scene_name()], false)
+			return true
+		return false
+	scene_wait_ticks = 0
 	frame += 1
 	root.get_node("GameManager").transition_effect_time = 0.0  # 전환 연출은 test_step15 에서 따로 점검
 	if current_scene and current_scene.get_node_or_null("GriefPopup"): current_scene.get_node("GriefPopup").enabled = false
