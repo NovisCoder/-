@@ -207,14 +207,30 @@ class HappyPath(PipelineCase):
 
     def test_dry_run_code_authorizes_exact_task_once(self):
         preview = self.go(dry_run=True, approved_digest="")
+        self.assertEqual(preview["status"], "dry_run_ok", preview["problems"])
+        self.assertEqual(preview["planned"]["base_commit"], self.head)
+        self.assertEqual(self.agent.calls, 0)
+        self.assertFalse(self.store.issues)
+        self.assertEqual(self.gh.pushed + self.gh.created, [])
+        self.assert_clean_main()
+
         digest = preview["planned"]["approval_digest"]
         log = self.go(approved_digest=digest, run_id="2002")
         self.assertEqual(log["status"], "pr_requested", log["problems"])
         self.assertEqual(self.agent.calls, 1)
+        self.assertEqual(log["paid_calls"], 0)
+        self.assertEqual(run_git(self.root, "remote"), "")
+        self.assertEqual(run_git(self.root, "rev-parse", "main"), self.head)
+        self.assertEqual(len(self.gh.created), 1)
+
+        # A subsequent runner has no prior output directory; the ledger still applies.
+        self.out = os.path.join(self.tmp, "fresh-run-output")
         replay = self.go(approved_digest=digest, run_id="3003")
         self.assertEqual(replay["status"], "rejected")
+        self.assertTrue(any("실행 기록상 이미 실행된 과제" in reason for reason in replay["problems"]))
         self.assertEqual(self.agent.calls, 0)
         self.assertEqual(self.store.state()["runs"], 1)
+        self.assertEqual(len(self.gh.created), 1)
 
     def test_missing_or_mismatched_approval_never_claims(self):
         digest = dev_agent.approval_digest(REPO, self.record(), "mock")
