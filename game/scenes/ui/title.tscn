@@ -4,6 +4,8 @@
 [ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="2_bold"]
 [ext_resource type="Theme" path="res://assets/ui_theme.tres" id="9_theme"]
 [ext_resource type="Script" path="res://scenes/ui/display_settings.gd" id="10_display"]
+[ext_resource type="Script" path="res://assets/draft/title_garden.gd" id="11_garden"]
+[ext_resource type="Texture2D" path="res://assets/draft/night_garden.jpg" id="12_night"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_parent"]
 
@@ -27,6 +29,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.11, 0.19, 0.17, 1)
+mouse_filter = 2
+script = ExtResource("11_garden")
+illustration = ExtResource("12_night")
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
