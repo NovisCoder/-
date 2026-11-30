@@ -7,6 +7,7 @@
 - Godot 프로젝트 경로를 `protect_the_baby_v0.1.0/protect_the_baby/` → `game/` 으로 이동. 버전은 앞으로 Git 태그(`v*`)로 관리.
 - 기획서 `GAME_DESIGN.md` → `docs/GDD.md` 로 이동(내용 그대로, 단일 기준 문서). 아래 기록의 `GAME_DESIGN.md` 는 이 파일을 뜻합니다.
 - 중복되어 있던 `GAME_DESIGN.md`, `CHANGELOG.md` 사본(프로젝트 폴더 안) 삭제. 이 `CHANGELOG.md` 하나만 유지.
+- `docs/GDD.md` 통합 개정 (2026-11-30, 사용자 승인): Claude·GPT 채팅에서 정리한 인수인계 문서(루트 `GAME_DESIGN.md`)를 합침. 상태 표기([확정]/[기존]/[MVP]/[제안]/[폐기]), 동행형 실시간 교대(MVP, `feat/companion-swap`)와 "아기 HP 0 = 즉시 게임 오버" 확정 규칙, 아키텍처·충돌 레이어, 로드맵, 금지 사항, 에이전트 첫 행동 추가. 기존 봇 측정·알려진 문제·개발용 키는 유지. 루트 `GAME_DESIGN.md` 는 안내 파일로 대체. 게임 코드·수치 변경 없음.
 - GitHub Actions: Godot QA가 Pull Request에서도 실행되고 `tests/test_step*.gd` 를 자동 실행. AI 게임 디렉터 평가는 수동 실행·버전 태그 때만 실행.
 - 자동 플레이 봇 측정: `bot_playthrough.gd` 가 `BOT_OUT` 경로에 결과 JSON(스키마 v1)을 저장. 전환 순간(부모 쓰러짐·조작권 전환·첫 피격·아기 사망)과 반경 300 주변 적 수 기록. 봇의 이동·카드 선택 방식과 게임 코드는 변경 없음.
 - Godot QA 수동 실행에서 `run_bot` 을 켜면 여러 시드(기본 1~10)를 병렬 실행하고, `tools/bot_metrics.py` 로 검증·집계해 artifact 로 업로드.
