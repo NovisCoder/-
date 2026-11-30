@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dev_agent  # noqa: E402
 import director  # noqa: E402
 import qa_review  # noqa: E402
+import register_task  # noqa: E402
 import run_ledger  # noqa: E402
 import task_registry  # noqa: E402
 
@@ -251,6 +252,42 @@ class HappyPath(PipelineCase):
         self.assertEqual(log["status"], "approval_pending", log["problems"])
         self.assertEqual(self.agent.calls, 0)
         self.assertFalse(self.store.issues)
+        self.assert_clean_main()
+
+
+class ManualRegistration(PipelineCase):
+    def test_manual_artifact_reaches_approval_preview_without_execution(self):
+        record = register_task.build_record(json.dumps(task()), self.head, self.cfg, [])
+        self.assertFalse(record["execution_permitted"])
+        self.assertEqual(record["commit"], self.head)
+        metadata = self.meta(path=".github/workflows/manual-task.yml")
+        preview = self.go(record=record, meta=metadata, dry_run=True, approved_digest="")
+        self.assertEqual(preview["status"], "dry_run_ok", preview["problems"])
+        self.assertEqual(preview["planned"]["base_commit"], self.head)
+        self.assertEqual(self.agent.calls, 0)
+        self.assertFalse(self.store.issues)
+        self.assertEqual(self.gh.pushed + self.gh.created, [])
+        self.assert_clean_main()
+
+    def test_manual_registration_blocks_bad_json_duplicate_and_protected_path(self):
+        with self.assertRaises(ValueError):
+            register_task.build_record("[]", self.head, self.cfg, [])
+        with self.assertRaises(ValueError):
+            register_task.build_record(json.dumps(task()), self.head, self.cfg, [task()])
+        with self.assertRaises(dev_agent.Stop):
+            register_task.build_record(json.dumps(task(allowed_paths=["game/project.godot"])),
+                                       self.head, self.cfg, [])
+
+    def test_manual_core_rule_change_stays_approval_pending(self):
+        record = register_task.build_record(
+            json.dumps(task(decision_category="core_rule_change", requires_user_approval=True)),
+            self.head, self.cfg, [],
+        )
+        self.assertEqual(record["route"], "approval_pending")
+        metadata = self.meta(path=".github/workflows/manual-task.yml")
+        log = self.go(record=record, meta=metadata, dry_run=True, approved_digest="")
+        self.assertEqual(log["status"], "approval_pending")
+        self.assertEqual(self.agent.calls, 0)
         self.assert_clean_main()
 
 
