@@ -54,6 +54,26 @@ def validate_manifest(plan):
             raise ValueError(f"Invalid asset hash: {path}")
 
 
+def validate_submission(plan):
+    if "submission" not in plan:
+        return
+    config = plan["submission"]
+    quote_path = Path(config["plan"])
+    quoted = json.loads(quote_path.read_text(encoding="utf-8"))
+    state = json.loads(Path(config["ledger"]).read_text(encoding="utf-8"))
+    if state["plan"] != digest(quote_path) or not state["approved"]:
+        raise ValueError("Art submission ledger does not match an approved plan")
+    used = set()
+    for asset in plan["assets"]:
+        key = asset["job_key"]
+        entry = state["jobs"].get(key, {})
+        if (key in used or entry.get("status") != "submitted"
+                or entry.get("job_id") != asset["generation_id"]
+                or set(quoted["jobs"][key]["reference_ids"]) != set(asset["reference_ids"])):
+            raise ValueError(f"Asset does not match the recorded submission: {key}")
+        used.add(key)
+
+
 @contextmanager
 def scratch(run, prefix):
     folder = Path(tempfile.mkdtemp(prefix=prefix, dir=run)).resolve()
@@ -209,9 +229,29 @@ def await_github_qa(github, commit, timeout=600):
         time.sleep(min(15, wait))
 
 
+def publication_token(repository):
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        return token
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Invalid GitHub repository")
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
+    result = subprocess.run(
+        ["git", "credential", "fill"],
+        input=f"protocol=https\nhost=github.com\npath={repository}.git\n\n".encode(),
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=20,
+    )
+    if result.returncode == 0:
+        for line in result.stdout.splitlines():
+            if line.startswith(b"password=") and len(line) > len(b"password="):
+                return line.partition(b"=")[2].decode("utf-8")
+    raise ValueError("GitHub publication requires an authenticated token or Git credential helper")
+
+
 def execute(args):
     plan = json.loads(args.manifest.read_text(encoding="utf-8"))
     validate_manifest(plan)
+    validate_submission(plan)
     tests = plan["tests"]
     if not tests or any(not re.fullmatch(r"test_step[0-9]+", test) for test in tests):
         raise ValueError("Specify at least one existing test_step script")
@@ -261,9 +301,7 @@ def execute(args):
             if "github_qa" not in complete:
                 from dev_agent import GitHubClient
 
-                token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-                if not token:
-                    raise ValueError("GitHub publication requires an authenticated token")
+                token = publication_token(plan["publication"]["repository"])
                 client = GitHubClient(plan["publication"]["repository"], token, run)
                 if "publication" not in complete:
                     complete["publication"] = publish(plan, identity, complete["assemble"], run, client)

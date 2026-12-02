@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from art_handoff import digest, save
+from art_handoff import digest, save, validate_submission
 from art_submission_ledger import edit
 
 
@@ -28,6 +28,13 @@ class ArtSubmissionLedgerTest(unittest.TestCase):
             edit(plan, state, "record", key="dad", value=submitted)
             self.assertEqual(edit(plan, state, "status")["jobs"]["dad"]["job_id"], submitted)
             self.assertEqual(edit(plan, state, "record", key="dad", value=submitted)["status"], "submitted")
+            handoff = {"submission": {"plan": str(plan), "ledger": str(state)}, "assets": [{
+                "job_key": "dad", "generation_id": submitted, "reference_ids": [reference],
+            }]}
+            validate_submission(handoff)
+            handoff["assets"][0]["reference_ids"] = [submitted]
+            with self.assertRaisesRegex(ValueError, "does not match the recorded submission"):
+                validate_submission(handoff)
             changed = json.loads(plan.read_text(encoding="utf-8"))
             changed["max_credits"] = "2"
             save(plan, changed)
