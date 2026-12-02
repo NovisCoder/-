@@ -4,7 +4,7 @@ extends RefCounted
 ## 파일 규격은 game/assets/lobby/README.md 를 참고하세요.
 
 const DIR := "res://assets/lobby/"
-const BACKGROUND := DIR + "nursery_background.png"
+const BACKGROUND := "res://assets/art/nursery_reference.jpg"
 const PORTRAITS := {
 	"dad": DIR + "portrait_dad.png",
 	"mom": DIR + "portrait_mom.png",

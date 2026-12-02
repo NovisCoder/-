@@ -81,9 +81,10 @@ func _run() -> void:
 	# ---- 기본 선택과 초점 ----
 	check("출발 버튼에 초점", lobby.get_node("%BeginButton").has_focus())
 	check("기본 선택: 아빠·아들 카드", lobby.get_node("%ParentCard0").button_pressed and lobby.get_node("%BabyCard0").button_pressed)
+	check("타이틀과 공용 4K 배경", lobby.get_node("Background").texture == load("res://assets/art/nursery_reference.jpg"))
 	var no_art: bool = not ResourceLoader.exists("res://assets/lobby/portrait_dad.png")
 	if no_art:
-		check("그림 파일 없으면 자리 표시", not lobby.get_node("%ParentPortrait").has_art() and lobby.has_node("BackgroundHint"))
+		check("그림 파일 없으면 자리 표시", not lobby.get_node("%ParentPortrait").has_art())
 	check("큰 초상화: 아빠·아들", lobby.get_node("%ParentPortrait").key == "dad" and lobby.get_node("%BabyPortrait").key == "son")
 
 	# ---- 마우스·코드로 바꾸면 즉시 갱신 ----

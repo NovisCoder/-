@@ -52,7 +52,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---- 화면 구성 -----------------------------------------------------------------------------------
 func _build() -> void:
-	# 배경 자리: nursery_background.png 가 있으면 화면을 꽉 채워 표시, 없으면 단색 + 안내
+	# 타이틀과 같은 승인 배경을 화면 비율에 맞춰 표시한다.
 	var background := TextureRect.new()
 	background.name = "Background"
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
