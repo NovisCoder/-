@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'game/**'
+      - 'tools/art_handoff.py'
+      - 'tools/replay_art_handoff.py'
       - 'tools/run_godot_tests.sh'
       - '.github/workflows/godot-qa.yml'
   push:
@@ -346,3 +348,29 @@ jobs:
           mkdir -p repro-results
           python3 tools/bot_metrics.py repro-summary --dir repro-results \
             --expected "${{ needs.bot-plan.outputs.repro_count }}"
+
+  art-handoff-replay:
+    name: Replay resumable art handoff without paid calls
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: false
+      - name: Assemble, resume and validate
+        run: python3 -B tools/replay_art_handoff.py --godot "$(command -v godot)" --output art-handoff-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: art-handoff-verification
+          path: |
+            art-handoff-results/*.log
+            art-handoff-results/state.json
+            art-handoff-results/review.zip
