@@ -25,8 +25,8 @@ func _ready() -> void:
 	baby.set_body_color(BABY_COLORS[GameManager.baby_gender])
 
 	GameManager.state_changed.connect(_on_state_changed)
+	# 부모를 조작, 아기는 동행으로 시작 (start_run 이 조작·동행 모드를 정함)
 	GameManager.start_run(parent, baby)
-	baby.start_following(parent)
 
 
 func _on_state_changed(new_state: GameManager.State) -> void:

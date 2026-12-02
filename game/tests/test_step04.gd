@@ -66,7 +66,7 @@ func _physics_process(_delta: float) -> bool:
 		var expect: float = 110.0 * root.get_node("GameManager").pace
 		check("적이 부모에게 다가감 (1초에 약 110×게임 속도 = %.0f)" % expect, absf(saved["d0"] - d1 - expect) < 8.0)
 		check("적과 겹친 아기 HP 40 (부모 단계)", b().hp == 40.0)
-		check("아기 Hurtbox 감지 없음", b().get_node("Hurtbox").get_overlapping_areas().is_empty())
+		check("동행 아기는 피해 판정에서 면역", not b().can_take_damage())
 	elif frame == 420:
 		check("적에게 닿은 부모가 피해 받음", p().hp < 100.0)
 		check("4초 동안 아기 HP 그대로 40", b().hp == 40.0)
@@ -103,7 +103,7 @@ func _physics_process(_delta: float) -> bool:
 		key(KEY_0)
 	elif t_switch > 0 and frame == t_switch + 785:
 		check("새 판: 적 0마리", enemies().size() == 0)
-		check("새 판: PARENT_ACTIVE, 아기 Hurtbox 꺼짐", gm().get_state_name() == "PARENT_ACTIVE" and b().get_node("Hurtbox/CollisionShape2D").disabled)
+		check("새 판: PARENT_ACTIVE, 아기는 동행(면역)", gm().get_state_name() == "PARENT_ACTIVE" and b().mode == 1 and not b().can_take_damage())
 	elif t_switch > 0 and frame == t_switch + 920:
 		check("새 판: 2초 뒤 자동 생성 시작", enemies().size() >= 1)
 		print("RESULT fails=", fails)

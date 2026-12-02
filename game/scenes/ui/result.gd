@@ -23,7 +23,11 @@ func _ready() -> void:
 
 	var parent_word := "엄마" if GameManager.parent_type == GameManager.ParentType.MOM else "아빠"
 	parent_line.text = "%s가 %s 동안 아기를 지켰어요." % [parent_word, format_time(parent_time)]
-	baby_line.text = "아기는 혼자서 %s를 버텼어요!" % format_time(baby_time)
+	# 종료 원인: 부모가 살아 있을 때 아기가 쓰러짐 / 부모가 쓰러진 뒤 아기가 쓰러짐
+	if result.get("end_reason", "") == "baby_died_parent_alive":
+		baby_line.text = "%s 곁에서 싸우던 아기가 쓰러졌어요." % parent_word
+	else:
+		baby_line.text = "아기는 혼자서 %s를 버텼어요!" % format_time(baby_time)
 	var inherited: String = result.get("inherited", "")
 	if inherited != "":
 		baby_line.text += "   (유산: %s)" % inherited

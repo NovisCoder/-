@@ -145,7 +145,7 @@ func _physics_process(_delta: float) -> bool:
 			saved["be"] = [make(b().global_position + Vector2(150, 0)), make(b().global_position + Vector2(170, 110)), make(b().global_position + Vector2(170, -110))]
 			saved["bfar"] = make(b().global_position + Vector2(900, 0))
 		480:
-			var dmg := 10.0 * 0.9
+			var dmg: float = 10.0 * 0.9 * gm().companion_damage_factor  # 동행 중인 아기 → 피해 30%
 			var c: Array = saved["be"].map(func(e): return got(e, dmg))
 			check("통통 공 Lv1: 2번 튕겨 3마리 맞음 %s" % str(c), c[0] + c[1] + c[2] == 3 and c.min() == 1)
 			check("통통 공: 먼 적은 안 맞음", got(saved["bfar"], dmg) == 0)
@@ -156,8 +156,8 @@ func _physics_process(_delta: float) -> bool:
 			saved["u1"] = make(b().global_position + Vector2(140, 0))
 			saved["u2"] = make(b().global_position + Vector2(150, 20))
 		680:
-			var dmg := 10.0 * 1.2
-			check("비눗방울: 터지며 근처 2마리 모두 피해 12", got(saved["u1"], dmg) >= 1 and got(saved["u2"], dmg) >= 1)
+			var dmg: float = 10.0 * 1.2 * gm().companion_damage_factor  # 동행 중 → 12 × 30%
+			check("비눗방울: 터지며 근처 2마리 모두 피해 12×30%", got(saved["u1"], dmg) >= 1 and got(saved["u2"], dmg) >= 1)
 			remove_weapons(b()); clear()
 		683:
 			# ---- 우렁찬 울음 ----
@@ -165,7 +165,8 @@ func _physics_process(_delta: float) -> bool:
 			saved["c_in"] = make(b().global_position + Vector2(80, 0))
 			saved["c_out"] = make(b().global_position + Vector2(200, 0))
 		720:
-			check("울음 Lv1: 반지름 95 안 적만 피해 10", got(saved["c_in"], 10.0) == 1 and got(saved["c_out"], 10.0) == 0)
+			var cry: float = 10.0 * gm().companion_damage_factor  # 동행 중 → 10 × 30%
+			check("울음 Lv1: 반지름 95 안 적만 피해 10×30%", got(saved["c_in"], cry) == 1 and got(saved["c_out"], cry) == 0)
 			remove_weapons(b()); clear()
 		725:
 			# ---- 공격형 칸 카드 규칙 ----

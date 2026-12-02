@@ -85,8 +85,10 @@ func _physics_process(delta: float) -> bool:
 
 	if frame == 3:
 		main.get_node("EnemySpawner").enabled = false
-		p().stats.attack_range = 1.0  # 기본 공격 끄기 (별 피해만 보이게)
-		b().stats.attack_range = 1.0
+		# 기본 공격 완전히 끄기 (별 피해만 보이게). 동행 아기는 부모 뒤 60px = 별 궤도 반지름에 서므로
+		# 1px 범위로는 별에 붙은 적을 쏠 수 있어 음수로 둠
+		p().stats.attack_range = -1.0
+		b().stats.attack_range = -1.0
 		um().apply(um().make_weapon_card(um().weapons["p_orbit"], p()))
 		weapon = p().get_node("Weapons/p_orbit")
 		enemy = make_target(p().global_position + Vector2(0, 60))

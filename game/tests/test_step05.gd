@@ -7,6 +7,7 @@ var frame := 0
 var fails := 0
 var hits20 := 0
 var hits10 := 0
+var hits3 := 0  # 동행 중인 아기의 공격 (10 × 동행 피해 30%)
 var A: Node2D; var B: Node2D; var C: Node2D; var D: Node2D; var E: Node2D; var F: Node2D
 
 func _initialize() -> void:
@@ -42,7 +43,8 @@ func make(pos: Vector2, hp: float) -> Node2D:
 	current_scene.get_node("World/Enemies").add_child(e)
 	e.damaged.connect(func(a):
 		if a == 20.0: hits20 += 1
-		elif a == 10.0: hits10 += 1)
+		elif a == 10.0: hits10 += 1
+		elif is_equal_approx(a, 10.0 * 0.3): hits3 += 1)  # 동행 중 아기 (피해 30%)
 	return e
 
 func _physics_process(_delta: float) -> bool:
@@ -67,7 +69,7 @@ func _physics_process(_delta: float) -> bool:
 			C = make(b().global_position + Vector2(-90, 0), 100000.0)  # 아기·부모 범위 둘 다 안
 		320:
 			check("부모 단계: 부모가 공격 (피해 20 여러 번)", hits20 >= 2)
-			check("부모 단계: 따라다니는 아기도 공격 (피해 10)", hits10 >= 1)
+			check("부모 단계: 동행 중인 아기도 공격 (피해 10 × 30% = 3, 100% 피해는 없음)", hits3 >= 1 and hits10 == 0)
 			check("투사체가 아기를 다치게 하지 않음 (아기 HP 40)", b().hp == 40.0)
 			check("투사체가 부모를 다치게 하지 않음 (부모 HP 100)", p().hp == 100.0)
 			key(KEY_2)
@@ -88,10 +90,10 @@ func _physics_process(_delta: float) -> bool:
 			key(KEY_3)
 		805:
 			check("아기 쓰러짐 → GAME_OVER", gm().get_state_name() == "GAME_OVER")
-			hits20 = 0; hits10 = 0
+			hits20 = 0; hits10 = 0; hits3 = 0
 			F = make(b().global_position + Vector2(50, 0), 100000.0)
 		930:
-			check("게임 오버 후 아무도 공격 안 함", hits10 == 0 and hits20 == 0)
+			check("게임 오버 후 아무도 공격 안 함", hits10 == 0 and hits20 == 0 and hits3 == 0)
 			key(KEY_0)
 		935:
 			check("새 판: 처치 수 0", gm().kills == 0)

@@ -33,8 +33,9 @@ func on_level_changed() -> void:
 
 # ---- 자주 쓰는 도우미 ----
 
+## 모든 무기의 피해는 여기서만 계산합니다. 동행 중이면 30% (CharacterBase.get_attack_factor, 한 번만 곱함)
 func damage() -> float:
-	return character.stats.attack_damage * data.at(data.damage_factor, level)
+	return character.stats.attack_damage * data.at(data.damage_factor, level) * character.get_attack_factor()
 
 
 func count() -> int:

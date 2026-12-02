@@ -59,15 +59,21 @@ func _process(_delta: float) -> void:
 		return
 
 	var parent_word := "엄마" if GameManager.parent_type == GameManager.ParentType.MOM else "아빠"
-	var parent_turn := GameManager.state == GameManager.State.PARENT_ACTIVE
-	var main: CharacterBase = parent if parent_turn else baby
+	var parent_alive := parent.mode != CharacterBase.Mode.DOWNED
+	var alone := GameManager.state == GameManager.State.BABY_ACTIVE or bool(baby.get("is_alone"))
+	# 크게: 지금 조작하는 캐릭터 (Q 스왑으로 바뀜). 작게: 다른 캐릭터
+	var parent_main: bool = GameManager.controlled == parent or (GameManager.controlled == null and not alone)
+	var main: CharacterBase = parent if parent_main else baby
+	var sub: CharacterBase = baby if parent_main else parent
 
-	# 크게: 지금 조작하는 캐릭터
-	main_name.text = parent_word if parent_turn else "아기 · 혼자 버티는 중"
+	if parent_main:
+		main_name.text = parent_word
+	else:
+		main_name.text = "아기 · 혼자 버티는 중" if alone else "아기"
 	main_bar.max_value = main.stats.max_hp
 	main_bar.value = main.hp
 	main_hp_text.text = "%d / %d" % [ceili(main.hp), roundi(main.stats.max_hp)]
-	var base_color := PARENT_COLOR if parent_turn else BABY_COLOR
+	var base_color := PARENT_COLOR if parent_main else BABY_COLOR
 	_main_fill.bg_color = DANGER_COLOR if main.hp < main.stats.max_hp * 0.3 else base_color
 
 	var status: Array[String] = []
@@ -75,20 +81,28 @@ func _process(_delta: float) -> void:
 		status.append("보호막 %d" % ceili(main.shield))
 	if main.get_temp_damage_left() > 0.0:
 		status.append("우산 %.0f초" % ceilf(main.get_temp_damage_left()))
-	if not parent_turn and main.get_invincible_left() > 0.3:
+	if alone and main.get_invincible_left() > 0.3:
 		status.append("무적 %.1f초" % main.get_invincible_left())
-	if not parent_turn and GameManager.inherited != "":
+	if alone and GameManager.inherited != "":
 		status.append("유산: %s" % GameManager.inherited)
+	if GameManager.state == GameManager.State.PARENT_ACTIVE and not GameManager.is_transitioning:
+		var cd := GameManager.get_swap_cooldown_left()
+		status.append("Q 교대 %.1f초" % cd if cd > 0.0 else "Q 교대")
 	main_status.text = "   ".join(status)
 
 	# 작게: 다른 캐릭터
-	if parent_turn:
+	if parent_main:
 		sub_name.text = "아기 · 보호받는 중"
-		sub_bar.max_value = baby.stats.max_hp
-		sub_bar.value = baby.hp
 		_sub_fill.bg_color = BABY_COLOR
+	elif parent_alive:
+		sub_name.text = "%s · 동행 중" % parent_word
+		_sub_fill.bg_color = PARENT_COLOR
 	else:
 		sub_name.text = "%s · 쓰러짐" % parent_word
+	if parent_main or parent_alive:
+		sub_bar.max_value = sub.stats.max_hp
+		sub_bar.value = sub.hp
+	else:
 		sub_bar.max_value = 1.0
 		sub_bar.value = 0.0
 
@@ -124,7 +138,7 @@ func _update_weapons(parent: CharacterBase, baby: CharacterBase, parent_word: St
 			if lv > 0:
 				parts.append("[color=#%s]●[/color] %s Lv%d%s" % [w.color.to_html(false), w.title, lv, " [color=#ffd27a](유산)[/color]" if inherited else ""])
 		var label: String = row[2]
-		if not character.is_active():
+		if character.mode == CharacterBase.Mode.DOWNED or character.mode == CharacterBase.Mode.DEAD:
 			label = "[color=#888888]%s (쓰러짐)[/color]" % label
 		lines.append("%s   %s" % [label, "    ".join(parts)])
 	var text := "\n".join(lines)

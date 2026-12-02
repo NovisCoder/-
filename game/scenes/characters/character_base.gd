@@ -6,13 +6,30 @@ extends CharacterBody2D
 ## 캐릭터가 지금 무엇을 하는지는 mode 값 하나로 정합니다.
 ## 입력(키보드)은 mode 가 PLAYER 인 캐릭터만 읽습니다.
 ## 그래서 부모와 아기가 동시에 키보드로 움직이는 일이 생기지 않습니다.
+## mode 는 GameManager 만 바꿉니다 (set_controlled / set_companion, 쓰러짐은 각자).
+##
+## 동행 규칙 (실시간 스왑)
+## - PLAYER(조작 중): 입력으로 이동, 적의 유일한 공격 대상, 피해를 받음, 공격 피해 100%
+## - COMPANION(동행 중): 조작 캐릭터의 이동 방향 뒤쪽을 따라감, 모든 피해에 면역,
+##   공격은 하지만 피해가 GameManager.companion_damage_factor(30%)
 
 enum Mode {
-	PLAYER, ## 플레이어가 조작 중
-	FOLLOW, ## (아기 전용) 부모를 따라감
-	DOWNED, ## (부모 전용) 쓰러짐
-	DEAD,   ## (아기 전용) 쓰러짐 - 게임 오버 단계에서 사용
+	PLAYER,    ## 플레이어가 조작 중
+	COMPANION, ## 조작 캐릭터를 따라다니는 동행 (부모·아기 공용)
+	DOWNED,    ## (부모 전용) 쓰러짐
+	DEAD,      ## (아기 전용) 쓰러짐 - 게임 오버 단계에서 사용
 }
+
+## 동행 이동: 조작 캐릭터와 이 거리를 두고 이동 방향 뒤쪽에 섭니다. (픽셀)
+@export var follow_distance: float = 60.0
+## 조작 캐릭터와 이보다 멀어지면 빨리 따라갑니다. (픽셀)
+@export var catch_up_distance: float = 220.0
+## 멀어졌을 때 속도 배율
+@export var catch_up_multiplier: float = 1.6
+## 따라갈 조작 캐릭터 (동행 중일 때만)
+var follow_target: Node2D = null
+## 조작 캐릭터가 마지막으로 움직인 방향 (멈춰 있어도 그 뒤쪽에 서기 위해 기억)
+var _leader_dir: Vector2 = Vector2.ZERO
 
 ## HP가 바뀔 때마다 알립니다. (나중에 HP 바가 이 신호를 듣습니다)
 signal hp_changed(current_hp: float, max_hp: float)
@@ -85,14 +102,13 @@ func _physics_process(delta: float) -> void:
 		if _temp_damage_left <= 0.0:
 			_temp_damage_factor = 1.0
 
-	match mode:
-		Mode.PLAYER:
-			_move_by_input()
-		Mode.FOLLOW:
-			_move_by_follow(delta)
-		_:
-			# DOWNED, DEAD: 움직이지 않음
-			velocity = Vector2.ZERO
+	if not is_active():
+		# DOWNED, DEAD, 게임 오버 뒤 살아 있는 캐릭터: 움직이지 않음
+		velocity = Vector2.ZERO
+	elif mode == Mode.PLAYER:
+		_move_by_input()
+	else:
+		_move_by_follow(delta)
 	move_and_slide()
 	_check_contact_damage()
 	_update_auto_attack(delta)
@@ -104,10 +120,16 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------------
 
 ## 지금 공격할 수 있는 상태인가?
-## 조작 중(PLAYER)이거나 따라다니는 중(FOLLOW)이면 공격합니다.
-## 쓰러진 부모(DOWNED), 쓰러진 아기(DEAD)는 공격하지 않습니다.
+## 조작 중(PLAYER)이거나 동행 중(COMPANION)이면 공격합니다. (동행 중 피해는 get_attack_factor 로 줄어듦)
+## 쓰러진 부모(DOWNED), 쓰러진 아기(DEAD), 게임 오버 뒤에는 공격하지 않습니다.
 func can_attack() -> bool:
-	return mode == Mode.PLAYER or mode == Mode.FOLLOW
+	return is_active()
+
+
+## 모든 공격(기본 공격·모든 무기)에 곱하는 배율. 피해를 계산하는 두 곳
+## (_fire_at, Weapon.damage)에서만 한 번 곱합니다. 조작 중 1.0, 동행 중 30%.
+func get_attack_factor() -> float:
+	return GameManager.companion_damage_factor if mode == Mode.COMPANION else 1.0
 
 
 ## 공격 주기마다 범위 안 가장 가까운 적에게 투사체를 쏩니다.
@@ -160,7 +182,7 @@ func _fire_at(enemy: Node2D) -> void:
 		var shot := projectile_scene.instantiate() as Projectile
 		shot.global_position = global_position
 		shot.direction = aim.rotated(offset)
-		shot.damage = stats.attack_damage * damage_factor
+		shot.damage = stats.attack_damage * damage_factor * get_attack_factor()
 		shot.lifetime = stats.attack_range / shot.speed * 1.4
 		shot.shooter_name = name
 		shot.color = projectile_color
@@ -227,9 +249,44 @@ func get_weapon_names() -> Array[String]:
 	return names
 
 
-## 살아서 활동 중인가? (쓰러진 부모, 쓰러진 아기는 false)
+## 살아서 활동 중인가? (쓰러진 부모, 쓰러진 아기, 게임 오버 뒤에는 false)
+## 게임 오버 뒤에는 살아 있는 부모도 움직이거나 공격하거나 보석을 줍지 않습니다.
 func is_active() -> bool:
-	return mode == Mode.PLAYER or mode == Mode.FOLLOW
+	if mode != Mode.PLAYER and mode != Mode.COMPANION:
+		return false
+	return GameManager.state != GameManager.State.GAME_OVER
+
+
+## 조작 중인 캐릭터가 됩니다. (GameManager 만 부름)
+## 위치·HP·무기 쿨타임·무적 시간은 그대로 두고, 추가 무적도 주지 않습니다.
+func set_controlled() -> void:
+	mode = Mode.PLAYER
+	follow_target = null
+	velocity = Vector2.ZERO
+	_keep_hurtbox_on()
+
+
+## 동행 캐릭터가 됩니다. leader(조작 캐릭터)를 따라다니고 모든 피해에 면역입니다. (GameManager 만 부름)
+func set_companion(leader: Node2D) -> void:
+	mode = Mode.COMPANION
+	follow_target = leader
+	_leader_dir = Vector2.ZERO
+	_keep_hurtbox_on()
+
+
+## 조작·동행 중에는 피격 영역을 항상 켜 둡니다. 면역 여부는 can_take_damage() 하나가 정합니다.
+## 스왑 때마다 켜고 끄면(set_deferred) 겹침 목록이 다음 물리 프레임에야 갱신되어,
+## 스왑 직후 첫 프레임에 새 조작 캐릭터가 맞지 않는 틈이 생기기 때문입니다.
+## (실제로 켜는 것은 판 시작 때 한 번. 이미 켜져 있으면 아무것도 하지 않음)
+func _keep_hurtbox_on() -> void:
+	var shape := get_node_or_null("Hurtbox/CollisionShape2D") as CollisionShape2D
+	if shape and shape.disabled:
+		set_hurtbox_enabled(true)
+
+
+## 예전 이름 (부모를 따라가기 시작). set_companion 과 같음.
+func start_following(target: Node2D) -> void:
+	set_companion(target)
 
 
 ## 수치에 더하기. 최대 HP가 늘면 지금 HP도 같은 만큼 늘려 줍니다.
@@ -310,21 +367,49 @@ func get_move_speed() -> float:
 	return maxf(stats.move_speed * GameManager.pace, GameManager.min_player_speed)
 
 
-## 따라가기 이동. 기본은 "가만히 있기"이고, baby.gd 가 이 함수를 바꿔서 씁니다.
-func _move_by_follow(_delta: float) -> void:
-	velocity = Vector2.ZERO
+## 동행 이동 (부모·아기 공용): 조작 캐릭터의 이동 방향 "뒤쪽" follow_distance 지점으로 갑니다.
+## 조작 캐릭터가 멈춰 있으면 마지막 이동 방향의 뒤쪽에 서고, 아직 한 번도 움직이지 않았으면
+## 지금 서 있는 쪽을 유지합니다. 스왑해도 순간이동하지 않고 지금 자리에서 걸어갑니다.
+## 캐릭터 몸은 적·다른 캐릭터와 충돌하지 않으므로(충돌 마스크 = 벽만) 적을 막거나 끼이지 않습니다.
+func _move_by_follow(delta: float) -> void:
+	if not is_instance_valid(follow_target):
+		velocity = Vector2.ZERO
+		return
+	var leader_pos := follow_target.global_position
+	var leader_vel := Vector2.ZERO
+	if follow_target is CharacterBody2D:
+		leader_vel = (follow_target as CharacterBody2D).velocity
+	if leader_vel.length() > 1.0:
+		_leader_dir = leader_vel.normalized()
+	var behind: Vector2
+	if _leader_dir == Vector2.ZERO:
+		var away := global_position - leader_pos
+		behind = away.normalized() if away.length() > 1.0 else Vector2.DOWN
+	else:
+		behind = -_leader_dir
+	var to_goal := leader_pos + behind * follow_distance - global_position
+	var dist := to_goal.length()
+	if dist <= 1.0:
+		velocity = Vector2.ZERO
+		return
+	var speed := get_move_speed()
+	if global_position.distance_to(leader_pos) > catch_up_distance:
+		speed *= catch_up_multiplier
+	# 목표 근처에서는 천천히 다가가서 덜덜 떨리지 않게, 한 프레임에 지나치지 않게
+	var closeness := clampf(dist / 40.0, 0.2, 1.0)
+	velocity = to_goal / dist * minf(speed * closeness, dist / maxf(delta, 0.0001))
 
 
 # ------------------------------------------------------------------
 # HP와 피해
 # ------------------------------------------------------------------
 
-## 지금 피해를 받을 수 있는 상태인가?
-## 기본 규칙: 플레이어가 조작 중인 캐릭터만 피해를 받습니다.
-## (따라다니는 아기, 쓰러진 부모는 피해를 받지 않음)
-## baby.gd 는 여기에 "아기 단계일 때만" 조건을 하나 더 겹칩니다.
+## 지금 피해를 받을 수 있는 상태인가? 피해 판정은 이 한 곳에서만 합니다.
+## 조작 중(PLAYER)인 캐릭터만 피해를 받습니다. 동행 캐릭터, 쓰러진 캐릭터, 게임 오버 뒤에는 면역.
+## (피격 영역(Hurtbox)은 조작·동행 중 항상 켜 두므로, 스왑 직후 첫 물리 프레임부터 새 조작 캐릭터가
+##  겹쳐 있는 적·탄에 바로 맞고, 동행 캐릭터에 닿은 탄은 소모되지 않고 그대로 지나갑니다)
 func can_take_damage() -> bool:
-	return mode == Mode.PLAYER
+	return mode == Mode.PLAYER and GameManager.state != GameManager.State.GAME_OVER and not GameManager.is_transitioning
 
 
 ## 피해를 받는 유일한 입구입니다. 적, 투사체, 테스트 키 모두 이 함수만 부릅니다.

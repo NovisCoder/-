@@ -23,11 +23,24 @@ signal state_changed(new_state: State)
 signal target_changed(new_target: Node2D)
 ## 부모가 쓰러진 순간 알립니다. (전환 연출이 이 신호로 시작)
 signal parent_fallen
+## 조작 중인 캐릭터가 바뀌면 알립니다. (Q 스왑, 부모가 쓰러져 아기로 넘어갈 때)
+## 스왑은 이 신호만 보내고 state_changed 는 보내지 않습니다. (부모의 사랑·슬픔·유산이 다시 발동하지 않도록)
+signal controlled_changed(new_controlled: Node2D)
 
-## 지금 게임 상태
+## 지금 게임 단계 (부모 생존 / 아기 혼자 / 게임 오버). 스왑으로는 바뀌지 않습니다.
 var state: State = State.PARENT_ACTIVE
-## 지금 적이 노려야 하고 카메라가 따라가야 하는 캐릭터
+## 지금 플레이어가 조작하는 캐릭터. 이 캐릭터만 입력으로 움직이고 피해를 받습니다.
+var controlled: Node2D = null
+## 지금 적이 노려야 하고 카메라가 따라가야 하는 캐릭터 = 항상 controlled
 var current_target: Node2D = null
+
+## 스왑 쿨타임 (게임 시간 초). 일시정지 중에는 흐르지 않습니다.
+var swap_cooldown: float = 2.0
+var _swap_cooldown_left: float = 0.0
+## 동행 중(조작하지 않는) 캐릭터의 모든 공격 피해 배율 (기본 공격과 모든 무기에 한 번만 곱함)
+var companion_damage_factor: float = 0.3
+## 게임 오버 원인. "baby_died_parent_alive" (부모가 살아 있을 때 아기 사망) / "baby_died_alone" (부모가 쓰러진 뒤)
+var end_reason: String = ""
 ## 이번 판의 부모와 아기 (main.gd가 start_run으로 등록)
 var parent: Node2D = null
 var baby: Node2D = null
@@ -82,7 +95,13 @@ func start_run(new_parent: Node2D, new_baby: Node2D) -> void:
 	parent = new_parent
 	baby = new_baby
 	state = State.PARENT_ACTIVE
+	# 처음에는 부모를 조작하고, 아기는 부모를 따라다니는 동행 캐릭터
+	controlled = parent
 	current_target = parent
+	parent.set_controlled()
+	baby.set_companion(parent)
+	_swap_cooldown_left = 0.0
+	end_reason = ""
 	kills = 0
 	level = 1
 	pace = 1.0
@@ -100,7 +119,15 @@ func start_run(new_parent: Node2D, new_baby: Node2D) -> void:
 
 	state_changed.emit(state)
 	target_changed.emit(current_target)
-	print("[GameManager] 새 판 시작: 상태 = PARENT_ACTIVE, 타겟 = 부모")
+	controlled_changed.emit(controlled)
+	print("[GameManager] 새 판 시작: 상태 = PARENT_ACTIVE, 조작 = 부모")
+
+
+## 스왑 쿨타임은 물리 프레임 delta(고정 간격 × 시간 배율 = 게임 시간)로 줄입니다.
+## 일시정지 중에는 멈추고, 실제 시계나 화면 프레임 간격에 영향받지 않습니다.
+func _physics_process(delta: float) -> void:
+	if _swap_cooldown_left > 0.0:
+		_swap_cooldown_left = maxf(_swap_cooldown_left - delta, 0.0)
 
 
 ## 생존 시간 재기. 부모 단계 시간과 아기 단계 시간을 따로 셉니다.
@@ -111,6 +138,54 @@ func _process(delta: float) -> void:
 		parent_time += delta
 	elif state == State.BABY_ACTIVE:
 		baby_time += delta
+
+
+# ------------------------------------------------------------------
+# 실시간 스왑 (Q)
+# ------------------------------------------------------------------
+
+## Q 키. 일시정지 중에는 이 노드가 입력을 받지 않으며, can_swap() 도 한 번 더 막습니다.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("swap") and not event.is_echo():
+		if swap():
+			get_viewport().set_input_as_handled()
+
+
+## 남은 스왑 쿨타임 (초, 화면 표시용)
+func get_swap_cooldown_left() -> float:
+	return _swap_cooldown_left
+
+
+## 지금 스왑할 수 있는가?
+## 부모 생존 단계, 두 캐릭터 모두 활동 중, 일시정지(카드 창·슬픔 알림 포함)·전환 연출·게임 오버가 아니고,
+## 쿨타임이 끝났을 때만.
+func can_swap() -> bool:
+	if state != State.PARENT_ACTIVE or is_transitioning:
+		return false
+	if not is_inside_tree() or get_tree().paused:
+		return false
+	if _swap_cooldown_left > 0.0:
+		return false
+	if not is_instance_valid(parent) or not is_instance_valid(baby):
+		return false
+	return parent.is_active() and baby.is_active()
+
+
+## 조작 대상을 부모 ↔ 아기로 바꿉니다. 위치·HP·무기 쿨타임·무적 시간은 그대로 두고,
+## 추가 무적도 주지 않습니다. 성공하면 true.
+func swap() -> bool:
+	if not can_swap():
+		return false
+	var next: Node2D = baby if controlled == parent else parent
+	var previous: Node2D = controlled
+	next.set_controlled()
+	previous.set_companion(next)
+	controlled = next
+	current_target = next
+	_swap_cooldown_left = swap_cooldown
+	controlled_changed.emit(controlled)
+	print("[GameManager] 스왑: 조작 = %s" % controlled.name)
+	return true
 
 
 ## 이번 판을 정리하고 결과를 남깁니다. 결과 화면으로 가기 직전에 main.gd 가 부릅니다.
@@ -125,11 +200,13 @@ func finish_run() -> void:
 		"level": level,
 		"gold": get_gold(),
 		"inherited": inherited,
+		"end_reason": end_reason,
 	}
 	# 골드·최고 기록 저장. 새 기록인지도 결과에 함께 담음 (결과 화면에서 "새 기록!" 표시)
 	last_result.merge(SaveManager.record_run(last_result))
 	parent = null
 	baby = null
+	controlled = null
 	current_target = null
 	print("[GameManager] 판 종료: %s" % str(last_result))
 
@@ -166,7 +243,7 @@ func get_state_name() -> String:
 ## 부모의 downed 신호를 받으면 불립니다.
 func _on_parent_downed() -> void:
 	# 부모 단계일 때만 전환을 받아들입니다. (두 번 오더라도 한 번만 처리)
-	if state != State.PARENT_ACTIVE or is_transitioning:
+	if state != State.PARENT_ACTIVE or is_transitioning or not end_reason.is_empty():
 		return
 	is_transitioning = true
 	parent_fallen.emit()
@@ -175,7 +252,7 @@ func _on_parent_downed() -> void:
 		# 그 한가운데서 상태를 바꾸면 오류가 날 수 있어서, 이번 프레임 처리가 끝난 직후로 미룹니다.
 		call_deferred("_switch_to_baby")
 		return
-	# 전환 연출: 잠깐 슬로모션 (이 동안 아기는 여전히 피해를 받지 않음 = 부모 단계)
+	# 전환 연출 중에는 아기를 이미 조작 중이어도 피해를 받지 않습니다.
 	Engine.time_scale = transition_time_scale
 	var my_run := _run_id
 	# 타이머는 슬로모션·일시정지와 상관없이 실제 시간으로 잼 (마지막 true = 시간 배율 무시)
@@ -188,18 +265,20 @@ func _on_parent_downed() -> void:
 
 ## 실제 전환. 순서가 중요합니다. (설계서 4장 "전환 순서")
 func _switch_to_baby() -> void:
-	if state != State.PARENT_ACTIVE:
+	if state != State.PARENT_ACTIVE or not end_reason.is_empty():
 		return
 	if not is_instance_valid(baby):
 		push_error("[GameManager] 아기가 없어서 전환할 수 없습니다.")
 		return
 
-	# 1) 상태와 타겟 변경 → 이 순간부터 아기가 피해를 받을 수 있게 됨
+	# 1) 상태와 타겟 변경 → 이 순간부터 아기 혼자 (이후 스왑 불가)
 	is_transitioning = false
 	state = State.BABY_ACTIVE
+	var control_moved := controlled != baby
+	controlled = baby
 	current_target = baby
-	# 2) 아기에게 조작권 + 전환 직후 무적
-	baby.become_player(transition_grace_time)
+	# 2) 혼자 남은 아기: 조작권(이미 아기를 조작 중이면 다시 주지 않음) + 혼자 속도 + 전환 직후 무적
+	baby.become_alone(transition_grace_time)
 	# 2-1) 슬픔: 아기의 모든 능력치 감소 (유산은 이 뒤에 받으므로 줄어들지 않음)
 	baby.apply_grief(grief_stat_factor)
 	# 3) 전환 유예: 아기 주변 적 밀어내기, 날아오던 적 탄 제거
@@ -207,9 +286,12 @@ func _switch_to_baby() -> void:
 	for bullet in get_tree().get_nodes_in_group("enemy_projectiles"):
 		bullet.queue_free()
 	# 4) 다른 시스템들에 알림 (카메라와 적은 current_target 을 읽으므로 자동으로 아기 쪽으로)
+	#    state_changed(BABY_ACTIVE) 는 한 판에 한 번뿐 → 부모의 사랑·슬픔·유산도 한 번씩만 발동
 	state_changed.emit(state)
 	target_changed.emit(current_target)
-	print("[GameManager] 전환 완료: 상태 = BABY_ACTIVE, 타겟 = 아기")
+	if control_moved:
+		controlled_changed.emit(controlled)
+	print("[GameManager] 전환 완료: 상태 = BABY_ACTIVE, 조작 = 아기")
 
 
 ## 전환 순간 아기 주변 적 밀어내기
@@ -248,18 +330,20 @@ func damage_enemies_around(center: Vector2, radius: float, amount: float) -> int
 # ------------------------------------------------------------------
 
 ## 아기의 died 신호를 받으면 불립니다.
+## 아기가 쓰러지면 부모가 살아 있어도 즉시 게임 오버입니다. (아기는 조작 중일 때만 피해를 받음)
 func _on_baby_died() -> void:
-	# 아기 단계일 때만 받아들입니다.
-	# 아기 단계라는 것은 부모가 이미 쓰러졌다는 뜻이므로 "둘 다 HP 0" 조건이 보장됩니다.
-	if state != State.BABY_ACTIVE:
+	if state == State.GAME_OVER or end_reason != "":
 		return
+	end_reason = "baby_died_alone" if state == State.BABY_ACTIVE else "baby_died_parent_alive"
 	call_deferred("_enter_game_over")
 
 
 func _enter_game_over() -> void:
-	if state != State.BABY_ACTIVE:
+	if state == State.GAME_OVER:
 		return
 	state = State.GAME_OVER
+	is_transitioning = false  # 전환 연출 도중이었다면 이후 전환은 무시됨 (_switch_to_baby 가 상태를 확인)
+	Engine.time_scale = 1.0
 	# 타겟은 비웁니다. (나중에 적들이 이 값을 보고 멈춤. 카메라는 마지막 위치에 머묾)
 	current_target = null
 	state_changed.emit(state)

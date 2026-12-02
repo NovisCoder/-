@@ -35,9 +35,12 @@ func _process(_delta: float) -> void:
 	if experience:
 		lines.append("LEVEL: %d   XP: %d / %d" % [experience.level, experience.xp, experience.xp_needed()])
 	lines.append("TIME: parent %.1fs + baby %.1fs" % [GameManager.parent_time, GameManager.baby_time])
-	var player: CharacterBase = parent if GameManager.is_parent_active() else baby
+	var player: CharacterBase = GameManager.controlled as CharacterBase if is_instance_valid(GameManager.controlled) else parent
 	lines.append("SPEED: pace x%.2f   player %.0f   min %.0f   fastest enemy %.0f" % [GameManager.pace, player.get_move_speed(), GameManager.min_player_speed, GameManager.min_player_speed / 1.03])
-	lines.append("TARGET (enemies + camera): %s" % (GameManager.current_target.name if is_instance_valid(GameManager.current_target) else "-"))
+	lines.append("CONTROLLED: %s   TARGET (enemies + camera): %s   SWAP cooldown %.1fs" % [
+		GameManager.controlled.name if is_instance_valid(GameManager.controlled) else "-",
+		GameManager.current_target.name if is_instance_valid(GameManager.current_target) else "-",
+		GameManager.get_swap_cooldown_left()])
 	var spawn_state := "ON" if (spawner and spawner.enabled) else "OFF"
 	lines.append("ENEMIES: %d   auto spawn: %s   KILLS: %d" % [get_tree().get_nodes_in_group("enemies").size(), spawn_state, GameManager.kills])
 	if spawner and spawner.spawn_table:
@@ -45,7 +48,7 @@ func _process(_delta: float) -> void:
 	lines.append("")
 	lines.append("[1] damage parent 20   [2] knock down parent   [3] try damage baby 20")
 	lines.append("[4] spawn 8 enemies   [5] auto spawn on/off   [6] show attack range   [7] level up   [8] parent specials")
-	lines.append("[9] clear enemies   [0] restart   [T] time +1 min   [W] weapons +1")
+	lines.append("[9] clear enemies   [0] restart   [T] time +1 min   [W] weapons +1   [Q] swap parent/baby")
 	label.text = "\n".join(lines)
 
 	game_over_label.visible = GameManager.state == GameManager.State.GAME_OVER
