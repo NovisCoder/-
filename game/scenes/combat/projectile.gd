@@ -102,6 +102,14 @@ func _build_look() -> void:
 	visual.color = color
 	scale = Vector2.ONE * size * (1.0 + 0.12 * fancy)
 
+	var art := preload("res://assets/art/game_art.gd").art_texture("effects_0" if look == Look.ARROW or look == Look.LANCE else "effects_1")
+	if art:
+		var sprite := Sprite2D.new()
+		sprite.texture = art
+		sprite.scale = Vector2.ONE * (22.0 / maxf(art.get_width(), art.get_height()))
+		sprite.modulate = Color(1, 1, 1, 0.8)
+		add_child(sprite)
+
 	if fancy >= 1:
 		# 빛남: 같은 색의 큰 반투명 원을 "더하기" 방식으로 겹쳐 그림
 		add_child(make_glow(color, 12.0))

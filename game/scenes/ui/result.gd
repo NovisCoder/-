@@ -14,6 +14,17 @@ extends Control
 
 
 func _ready() -> void:
+	var artwork := TextureRect.new()
+	artwork.texture = preload("res://assets/art/game_art.gd").art_texture("ui_1")
+	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	artwork.offset_left = -30
+	artwork.offset_right = 30
+	artwork.offset_top = 20
+	artwork.offset_bottom = 80
+	add_child(artwork)
 	var result := GameManager.last_result
 	var parent_time: float = result.get("parent_time", 0.0)
 	var baby_time: float = result.get("baby_time", 0.0)

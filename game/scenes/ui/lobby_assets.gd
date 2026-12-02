@@ -24,3 +24,10 @@ static func texture(path: String) -> Texture2D:
 
 static func file_name(path: String) -> String:
 	return path.get_file()
+
+static func appearance_key(role: String, variant: int) -> String:
+	return role if variant == 0 else "%s%d" % [role, variant]
+
+
+static func portrait_path(key: String) -> String:
+	return PORTRAITS.get(key, "res://assets/art/first/%s_portrait.png" % key)

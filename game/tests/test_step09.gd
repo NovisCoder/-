@@ -56,7 +56,14 @@ func _physics_process(_delta: float) -> bool:
 	match frame:
 		3:
 			sp().enabled = false
-			check("등장 표 3줄", sp().spawn_table.entries.size() == 3)
+			check("등장 표 13줄", sp().spawn_table.entries.size() == 13)
+			var fixture: SpawnTable = sp().spawn_table.duplicate()
+			var originals: Array[SpawnEntry] = []
+			for entry in fixture.entries:
+				if entry.enemy.display_name in ["감기 바이러스", "매연 구름", "담배 연기"]:
+					originals.append(entry)
+			fixture.entries = originals
+			sp().spawn_table = fixture
 			var d := names_from_picks(300)
 			check("0분: 감기 바이러스만 (%s)" % str(d), d.keys() == ["감기 바이러스"])
 			check("0분 난이도: 간격 1초, 최대 40, 체력 ×1", is_equal_approx(sp().current_interval(), 1.0) and sp().current_max_enemies() == 40 and is_equal_approx(sp().current_hp_multiplier(), 1.0))

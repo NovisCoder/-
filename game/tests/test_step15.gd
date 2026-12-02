@@ -23,6 +23,8 @@ func new_run() -> void:
 		main.queue_free()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	main.result_delay = 9999.0
+	# Check animation timing independently of arena texture loading (covered in step21).
+	main.get_node("Ground").use_draft_art = false
 	root.add_child.call_deferred(main)
 	set_deferred("current_scene", main)
 

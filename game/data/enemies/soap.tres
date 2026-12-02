@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "세제 거품"
+max_hp = 27.0
+move_speed = 74.0
+contact_damage = 14.0
+xp_reward = 2
+radius = 17.0
+color = Color(0.46, 0.82, 0.78, 1)
+shape = 1

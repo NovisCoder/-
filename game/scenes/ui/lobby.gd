@@ -33,6 +33,8 @@ var begin_button := Button.new()
 var back_button := Button.new()
 var settings_button := Button.new()
 var guide := Label.new()
+var parent_appearances: Array[Button] = []
+var baby_appearances: Array[Button] = []
 var _unique_nodes: Array[Node] = []
 
 
@@ -148,7 +150,7 @@ func _column(node_name: String, heading: String, portrait: PortraitSlot, name_la
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 	box.add_child(_label(heading, 20, Color(0.85, 0.9, 0.87), true))
-	portrait.custom_minimum_size = Vector2(236, 236)
+	portrait.custom_minimum_size = Vector2(204, 204)
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_own(portrait, node_name.replace("Panel", "Portrait"))
 	box.add_child(portrait)
@@ -170,6 +172,21 @@ func _column(node_name: String, heading: String, portrait: PortraitSlot, name_la
 		card.toggled.connect(_on_card_toggled.bind(on_select, key))
 		row.add_child(card)
 		cards[key] = card
+	var appearances := parent_appearances if node_name == "ParentPanel" else baby_appearances
+	var appearance_row := HBoxContainer.new()
+	appearance_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(appearance_row)
+	var appearance_group := ButtonGroup.new()
+	for variant in range(4):
+		var button := Button.new()
+		button.text = "기본" if variant == 0 else "외형 %d" % (variant + 1)
+		button.custom_minimum_size = Vector2(82, 34)
+		button.toggle_mode = true
+		button.button_group = appearance_group
+		button.pressed.connect(_set_appearance.bind(node_name == "ParentPanel", variant))
+		_own(button, "%sAppearance%d" % [node_name.replace("Panel", ""), variant])
+		appearance_row.add_child(button)
+		appearances.append(button)
 	return panel
 
 
@@ -181,16 +198,25 @@ func _link_focus() -> void:
 		row[i].focus_neighbor_left = row[i].get_path_to(row[maxi(i - 1, 0)])
 		row[i].focus_neighbor_right = row[i].get_path_to(row[mini(i + 1, row.size() - 1)])
 		row[i].focus_neighbor_top = row[i].get_path_to(row[i])
-		row[i].focus_neighbor_bottom = row[i].get_path_to(begin_button)
-		row[i].focus_next = row[i].get_path_to(row[i + 1] if i + 1 < row.size() else back_button)
+		row[i].focus_neighbor_bottom = row[i].get_path_to(parent_appearances[0] if i < 2 else baby_appearances[0])
+		row[i].focus_next = row[i].get_path_to(row[i + 1] if i + 1 < row.size() else parent_appearances[0])
 		row[i].focus_previous = row[i].get_path_to(row[i - 1] if i > 0 else settings_button)
 	for i in bar.size():
 		bar[i].focus_neighbor_left = bar[i].get_path_to(bar[maxi(i - 1, 0)])
 		bar[i].focus_neighbor_right = bar[i].get_path_to(bar[mini(i + 1, bar.size() - 1)])
 		bar[i].focus_neighbor_bottom = bar[i].get_path_to(bar[i])
 		bar[i].focus_next = bar[i].get_path_to(bar[i + 1] if i + 1 < bar.size() else row[0])
-		bar[i].focus_previous = bar[i].get_path_to(bar[i - 1] if i > 0 else row[row.size() - 1])
+		bar[i].focus_previous = bar[i].get_path_to(bar[i - 1] if i > 0 else baby_appearances[3])
 	# 아래 줄에서 위로 가면 현재 선택된 카드로 (뒤로 → 부모, 출발·화면 설정 → 아기)
+	var appearances := parent_appearances + baby_appearances
+	for i in appearances.size():
+		var button: Button = appearances[i]
+		button.focus_neighbor_left = button.get_path_to(appearances[maxi(i - 1, 0)])
+		button.focus_neighbor_right = button.get_path_to(appearances[mini(i + 1, appearances.size() - 1)])
+		button.focus_neighbor_top = button.get_path_to(row[0] if i < 4 else row[2])
+		button.focus_neighbor_bottom = button.get_path_to(begin_button)
+		button.focus_previous = button.get_path_to(appearances[i - 1] if i > 0 else row[3])
+		button.focus_next = button.get_path_to(appearances[i + 1] if i + 1 < appearances.size() else back_button)
 	_update_up_targets()
 
 
@@ -200,6 +226,10 @@ func _update_up_targets() -> void:
 	back_button.focus_neighbor_top = back_button.get_path_to(parent_card)
 	begin_button.focus_neighbor_top = begin_button.get_path_to(parent_card)
 	settings_button.focus_neighbor_top = settings_button.get_path_to(baby_card)
+	for button in parent_appearances:
+		button.focus_neighbor_top = button.get_path_to(parent_card)
+	for button in baby_appearances:
+		button.focus_neighbor_top = button.get_path_to(baby_card)
 
 
 func _label(text: String, font_size: int, color: Color, bold := false) -> Label:
@@ -232,9 +262,11 @@ func _on_card_toggled(on: bool, on_select: Callable, key: int) -> void:
 
 
 func _select_parent(kind: int) -> void:
+	if GameManager.parent_type != kind:
+		GameManager.parent_variant = 0
 	GameManager.parent_type = kind as GameManager.ParentType
 	var info: Array = PARENTS[kind]
-	parent_portrait.key = info[0]
+	_set_appearance(true, GameManager.parent_variant)
 	parent_portrait.display_name = info[1]
 	parent_name.text = info[1]
 	if not parent_cards[kind].button_pressed:
@@ -244,15 +276,28 @@ func _select_parent(kind: int) -> void:
 
 
 func _select_baby(kind: int) -> void:
+	if GameManager.baby_gender != kind:
+		GameManager.baby_variant = 0
 	GameManager.baby_gender = kind as GameManager.BabyGender
 	var info: Array = BABIES[kind]
-	baby_portrait.key = info[0]
+	_set_appearance(false, GameManager.baby_variant)
 	baby_portrait.display_name = info[1]
 	baby_name.text = info[1]
 	if not baby_cards[kind].button_pressed:
 		baby_cards[kind].button_pressed = true
 	if is_node_ready():
 		_update_up_targets()
+
+
+func _set_appearance(is_parent: bool, variant: int) -> void:
+	if is_parent:
+		GameManager.parent_variant = variant
+		parent_portrait.key = Assets.appearance_key(PARENTS[GameManager.parent_type][0], variant)
+		parent_appearances[variant].set_pressed_no_signal(true)
+	else:
+		GameManager.baby_variant = variant
+		baby_portrait.key = Assets.appearance_key(BABIES[GameManager.baby_gender][0], variant)
+		baby_appearances[variant].set_pressed_no_signal(true)
 
 
 func _on_begin() -> void:

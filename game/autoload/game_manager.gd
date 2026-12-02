@@ -48,6 +48,8 @@ var baby: Node2D = null
 ## 타이틀에서 고른 값. 판이 바뀌어도 유지됩니다. ("다시 하기"는 같은 선택으로 시작)
 var parent_type: ParentType = ParentType.DAD
 var baby_gender: BabyGender = BabyGender.SON
+var parent_variant := 0
+var baby_variant := 0
 
 ## 이번 판 기록 (설계서 4장 "이번 판 기록은 GameManager가 갖습니다")
 var kills: int = 0           ## 처치한 적 수

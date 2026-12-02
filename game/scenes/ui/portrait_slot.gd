@@ -28,8 +28,8 @@ func has_art() -> bool:
 
 
 func _refresh() -> void:
-	_texture = Assets.texture(Assets.PORTRAITS.get(key, ""))
-	tooltip_text = "" if _texture else "초상화 자리: " + Assets.file_name(Assets.PORTRAITS.get(key, ""))
+	_texture = Assets.texture(Assets.portrait_path(key))
+	tooltip_text = "" if _texture else "초상화 자리: " + Assets.file_name(Assets.portrait_path(key))
 	queue_redraw()
 
 
@@ -56,5 +56,5 @@ func _draw() -> void:
 		var small := int(maxf(10.0, side * 0.055))
 		draw_string(font, rect.position + Vector2(0, side * 0.62), "초상화 자리", HORIZONTAL_ALIGNMENT_CENTER, side, small,
 			Color(0.7, 0.75, 0.72))
-		draw_string(font, rect.position + Vector2(0, side * 0.71), Assets.file_name(Assets.PORTRAITS.get(key, "")),
+		draw_string(font, rect.position + Vector2(0, side * 0.71), Assets.file_name(Assets.portrait_path(key)),
 			HORIZONTAL_ALIGNMENT_CENTER, side, small, Color(0.7, 0.75, 0.72))
