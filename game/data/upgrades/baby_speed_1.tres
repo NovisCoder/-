@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1_up")
 title = "아장아장"
-description = "이동 속도 +8%"
+description = "이동 속도 +15%"
 owner = 1
 branch = 4
 tier = 1
 effect = 1
 stat = "move_speed"
-value = 1.08
+value = 1.15
 special_id = ""
 is_parents_love = false

@@ -163,7 +163,7 @@ func find_nearest_enemy(max_distance: float) -> Node2D:
 ## 기본 공격: 적 쪽으로 투사체를 쏩니다. 여러 발이면 부채꼴.
 ## 기본 공격도 무기처럼 레벨(shot_level 1~5)이 있습니다. (무기 카드 "보호의 빛"/"딸랑이")
 ##  Lv2 피해 +15%  Lv3 +1발  Lv4 피해 +30%  Lv5 +1발, 적 1마리 관통
-## 모양은 도달 레벨에 따라 화려해집니다. (Lv 5 빛남, Lv 10 꼬리, Lv 15 반짝이는 별 심)
+## 연출은 캐릭터 레벨 대신 선택으로 높인 기본 공격 레벨을 따릅니다.
 func _fire_at(enemy: Node2D) -> void:
 	if projectile_scene == null:
 		push_error("%s: projectile_scene 이 연결되지 않았습니다." % name)
@@ -175,7 +175,7 @@ func _fire_at(enemy: Node2D) -> void:
 	var aim := global_position.direction_to(enemy.global_position)
 	var count := maxi(stats.projectile_count, 1) + (1 if shot_level >= 3 else 0) + (1 if shot_level >= 5 else 0)
 	var damage_factor: float = [1.0, 1.15, 1.15, 1.3, 1.3][clampi(shot_level, 1, 5) - 1]
-	var fancy := clampi(GameManager.level / 5, 0, 3)
+	var fancy := clampi(shot_level - 1, 0, 3)
 	var spread := deg_to_rad(12.0)  # 투사체 사이 각도
 	for i in count:
 		var offset := (i - (count - 1) / 2.0) * spread

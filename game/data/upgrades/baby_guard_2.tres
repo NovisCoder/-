@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1_up")
 title = "포근한 담요"
-description = "받는 피해 -8%"
+description = "받는 피해 -15%"
 owner = 1
 branch = 3
 tier = 2
 effect = 1
 stat = "damage_taken_multiplier"
-value = 0.92
+value = 0.85
 special_id = ""
 is_parents_love = false

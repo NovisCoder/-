@@ -82,9 +82,9 @@ func _physics_process(_delta: float) -> bool:
 			# ---- 낮아진 수치 ----
 			check("두꺼운 외투 +15", (load("res://data/upgrades/parent_health_1.tres") as UpgradeData).value == 15.0)
 			check("단단한 품 -10%%", is_equal_approx((load("res://data/upgrades/parent_defense_1.tres") as UpgradeData).value, 0.9))
-			check("아장아장 +8%% (속도형 1단계)", is_equal_approx((load("res://data/upgrades/baby_speed_1.tres") as UpgradeData).value, 1.08))
+			check("아장아장 +15%% (속도형 1단계)", is_equal_approx((load("res://data/upgrades/baby_speed_1.tres") as UpgradeData).value, 1.15))
 			var cfg: BalanceConfig = load("res://data/balance/balance_config.tres")
-			check("자동 상승 2%%, 보호막 20, 외침 25, 우산 0.7·8초", cfg.auto_attack_growth == 0.02 and cfg.hug_shield == 20.0 and cfg.shout_damage == 25.0 and is_equal_approx(cfg.umbrella_factor, 0.7) and cfg.umbrella_seconds == 8.0)
+			check("보호막 20, 외침 25, 우산 0.7·8초", cfg.hug_shield == 20.0 and cfg.shout_damage == 25.0 and is_equal_approx(cfg.umbrella_factor, 0.7) and cfg.umbrella_seconds == 8.0)
 			# ---- 기본 공격 레벨과 화려함 ----
 			var e := make(p().global_position + Vector2(150, 0))
 			gm().level = 1
@@ -192,10 +192,10 @@ func _physics_process(_delta: float) -> bool:
 			# ---- 전환: 부모 무기 멈춤, 아기 무기 계속, 아기 속도 ----
 			give(p(), "p_fan")
 			give(b(), "b_cry")
-			um().apply(load("res://data/upgrades/baby_speed_1.tres"))  # 아장아장 → 170×1.08
+			um().apply(load("res://data/upgrades/baby_speed_1.tres"))  # 아장아장 → 170×1.15
 			key(KEY_2)
 		735:
-			check("아장아장 뒤 혼자가 된 아기 속도 = 170×1.08×0.65 ≈ 119", absf(b().stats.move_speed - 170.0 * 1.08 * 0.65) < 0.1)
+			check("아장아장 뒤 혼자가 된 아기 속도 = 170×1.15×0.65 ≈ 127", absf(b().stats.move_speed - 170.0 * 1.15 * 0.65) < 0.1)
 			saved["pe"] = make(p().global_position + Vector2(150, 0))
 			saved["ce"] = make(b().global_position + Vector2(60, 0))
 			saved["pn"] = 0

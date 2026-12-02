@@ -10,6 +10,11 @@ var saved := {}
 func _initialize() -> void:
 	SaveGuard.isolate(self, "step11")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	# Keep this fixture's staged scenarios on their original intervals.
+	var picker = main.get_node("UpgradeManager")
+	picker.config = picker.config.duplicate()
+	picker.config.parent_choice_every = 5
+	picker.config.baby_choice_every = 10
 	main.result_delay = 9999.0
 	root.add_child(main)
 	current_scene = main
@@ -104,9 +109,13 @@ func _physics_process(_delta: float) -> bool:
 			sp().debug_time_offset = 0.0
 			sp()._update_pace()
 			um().apply(load("res://data/upgrades/baby_speed_1.tres"))
-			check("아장아장(+8%%) 뒤 아기 속도 = 170×0.65×1.08×pace", near(b().get_move_speed(), 170.0 * 0.65 * 1.08 * gm().pace, 0.1))
+			check("아장아장(+15%%) 뒤 아기 속도 = 170×0.65×1.15×pace", near(b().get_move_speed(), 170.0 * 0.65 * 1.15 * gm().pace, 0.1))
 			key(KEY_0)
 		145:
+			var picker = um()
+			picker.config = picker.config.duplicate()
+			picker.config.parent_choice_every = 5
+			picker.config.baby_choice_every = 10
 			sp().enabled = false
 			# 카드: 부모 Lv 5 → 4장, 마지막이 속도형
 			var xp = current_scene.get_node("ExperienceSystem")
@@ -126,7 +135,7 @@ func _physics_process(_delta: float) -> bool:
 			check("Lv 10: 부모 4장 + 아기 3장", cards("ParentCards").size() == 4 and cards("BabyCards").size() == 3)
 			check("부모 속도형 다음 단계 '날랜 걸음'", cards("ParentCards")[3].get_meta("data").title == "날랜 걸음")
 			check("아기 세 번째 카드 '속도형 · 아장아장'", cards("BabyCards")[2].get_meta("data").title == "아장아장")
-			check("아기 보호형 2단계는 '포근한 담요' (받는 피해 -8%%)", (load("res://data/upgrades/baby_guard_2.tres") as UpgradeData).title == "포근한 담요")
+			check("아기 보호형 2단계는 '포근한 담요' (받는 피해 -15%%)", (load("res://data/upgrades/baby_guard_2.tres") as UpgradeData).title == "포근한 담요")
 			cards("ParentCards")[0].button_pressed = true
 			cards("BabyCards")[2].button_pressed = true
 			ui().get_node("%ConfirmButton").pressed.emit()
