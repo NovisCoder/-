@@ -1,7 +1,9 @@
 extends Node2D
-## Scalable, locally authored draft art. The parent polygon remains as a fallback.
+## Sprite rendering with the original draft shapes as fallback.
 
 enum Kind { PARENT, BABY, ENEMY, GEM, ENEMY_SHOT }
+
+const Assets = preload("res://assets/art/game_art.gd")
 
 const INK := Color("#192f30")
 const CREAM := Color("#fff0cb")
@@ -32,17 +34,39 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
+func _draw_sprite(key: String, size: float) -> bool:
+	var texture := Assets.art_texture(key)
+	if texture == null:
+		return false
+	var source := texture.get_size()
+	var drawn := source * (size / maxf(source.x, source.y))
+	draw_texture_rect(texture, Rect2(drawn * -0.5, drawn), false)
+	return true
+
+
 func _draw() -> void:
 	match kind:
 		Kind.PARENT:
-			_draw_parent()
+			var role := "dad" if GameManager.parent_type == GameManager.ParentType.DAD else "mom"
+			_draw_shadow(18)
+			_draw_active_ring(22)
+			if not _draw_sprite("%s%d_sprite" % [role, GameManager.parent_variant], 52.0):
+				_draw_parent()
 		Kind.BABY:
-			_draw_baby()
+			var role := "son" if GameManager.baby_gender == GameManager.BabyGender.SON else "daughter"
+			_draw_shadow(12)
+			_draw_active_ring(16)
+			if not _draw_sprite("%s%d_sprite" % [role, GameManager.baby_variant], 39.0):
+				_draw_baby()
 		Kind.ENEMY:
-			_draw_enemy(actor.data.shape, actor.data.radius, silhouette.color)
+			if not _draw_sprite(actor.data.resource_path.get_file().get_basename(), actor.data.radius * 2.6):
+				_draw_enemy(actor.data.shape, actor.data.radius, silhouette.color)
 		Kind.GEM:
-			_draw_gem()
+			if not _draw_sprite("effects_2", 17.0):
+				_draw_gem()
 		Kind.ENEMY_SHOT:
+			if _draw_sprite("effects_3", 17.0):
+				return
 			draw_circle(Vector2.ZERO, 9.0, INK, true, -1.0, true)
 			draw_circle(Vector2.ZERO, 7.0, Color("#f58a69"), true, -1.0, true)
 			draw_circle(Vector2(-2, -2), 3.1, CREAM, true, -1.0, true)
@@ -50,8 +74,6 @@ func _draw() -> void:
 
 func _draw_parent() -> void:
 	var coat := silhouette.color
-	_draw_shadow(18)
-	_draw_active_ring(22)
 	draw_circle(Vector2(0, 5), 15.0, INK, true, -1.0, true)
 	draw_circle(Vector2(0, 5), 13.0, coat, true, -1.0, true)
 	draw_arc(Vector2(0, 7), 9, 0.30, PI - 0.30, 16, coat.lightened(0.48), 2.0, true)
@@ -62,8 +84,6 @@ func _draw_parent() -> void:
 
 
 func _draw_baby() -> void:
-	_draw_shadow(12)
-	_draw_active_ring(16)
 	draw_circle(Vector2(0, 2), 13.0, INK, true, -1.0, true)
 	draw_circle(Vector2(0, 2), 11.2, silhouette.color, true, -1.0, true)
 	draw_circle(Vector2(0, -2), 7.6, CREAM, true, -1.0, true)

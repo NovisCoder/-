@@ -27,12 +27,27 @@ const XP_COLOR := Color(0.45, 0.9, 1.0)
 @onready var weapon_lines: RichTextLabel = %WeaponLines
 @onready var banner: Label = %Banner
 
+@onready var _ground = get_parent().get_node_or_null("Ground")
+var _zone := -1
+var _zone_label := Label.new()
+
 var _main_fill: StyleBoxFlat
 var _sub_fill: StyleBoxFlat
 var _last_weapon_text := ""
 
 
 func _ready() -> void:
+	var badge := TextureRect.new()
+	badge.texture = preload("res://assets/art/game_art.gd").art_texture("ui_0")
+	badge.custom_minimum_size = Vector2(24, 24)
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var zone_row := HBoxContainer.new()
+	zone_row.add_child(badge)
+	zone_row.add_child(_zone_label)
+	_zone_label.add_theme_font_size_override("font_size", 15)
+	_zone_label.add_theme_color_override("font_color", Color("#fff2cf"))
+	level_label.get_parent().add_child(zone_row)
 	_main_fill = _style_bar(main_bar, PARENT_COLOR, 6)
 	_sub_fill = _style_bar(sub_bar, BABY_COLOR, 4)
 	_style_bar(xp_bar, XP_COLOR, 0)
@@ -59,6 +74,13 @@ func _process(_delta: float) -> void:
 	var baby := GameManager.baby as CharacterBase
 	if not is_instance_valid(parent) or not is_instance_valid(baby):
 		return
+
+	var active := GameManager.current_target
+	if _ground and is_instance_valid(active):
+		var zone: int = _ground.zone_at(active.global_position)
+		if zone != _zone:
+			_zone = zone
+			_zone_label.text = _ground.ZONE_NAMES[zone]
 
 	var parent_word := "엄마" if GameManager.parent_type == GameManager.ParentType.MOM else "아빠"
 	var parent_alive := parent.mode != CharacterBase.Mode.DOWNED

@@ -1,0 +1,324 @@
+{
+  "dad0_sprite": {
+    "generation_id": "8ab7f81a-54bd-411d-a0eb-5097c8d66296",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "edcbe7a2-281b-4cc8-9e9c-6df93f909af1"
+    ]
+  },
+  "dad1_portrait": {
+    "generation_id": "22848064-d6bc-4359-ba14-36e555473613",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "edcbe7a2-281b-4cc8-9e9c-6df93f909af1"
+    ]
+  },
+  "dad2_portrait": {
+    "generation_id": "19db0f6c-eed8-4cc1-a6dc-9aa60a510890",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "edcbe7a2-281b-4cc8-9e9c-6df93f909af1"
+    ]
+  },
+  "dad3_portrait": {
+    "generation_id": "fbbf16a3-c25b-4a9d-91d5-00f69ccb6515",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "edcbe7a2-281b-4cc8-9e9c-6df93f909af1"
+    ]
+  },
+  "mom0_sprite": {
+    "generation_id": "ae6008d0-8b65-49d7-8748-915b74feea36",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "b4ecf1d8-2126-4727-a729-9a05140071f9"
+    ]
+  },
+  "mom1_portrait": {
+    "generation_id": "9904c67a-30e1-4307-9d7f-0e1917004e2c",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "b4ecf1d8-2126-4727-a729-9a05140071f9"
+    ]
+  },
+  "mom2_portrait": {
+    "generation_id": "03811f5d-54a7-4e5a-be95-ba17e8c4bf3e",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "b4ecf1d8-2126-4727-a729-9a05140071f9"
+    ]
+  },
+  "mom3_portrait": {
+    "generation_id": "26420141-5139-4de5-ba3d-47160847973d",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "b4ecf1d8-2126-4727-a729-9a05140071f9"
+    ]
+  },
+  "son0_sprite": {
+    "generation_id": "962f6fc2-b0ad-42b2-975c-6d7144ed1b40",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "2b622c28-217d-4114-b3ef-05f2c7724714"
+    ]
+  },
+  "son1_portrait": {
+    "generation_id": "726bec5a-b36a-4296-8b56-1243a5221de2",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "2b622c28-217d-4114-b3ef-05f2c7724714"
+    ]
+  },
+  "son2_portrait": {
+    "generation_id": "8a8383dd-6820-42bd-b73a-b7ba4c1ef023",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "2b622c28-217d-4114-b3ef-05f2c7724714"
+    ]
+  },
+  "son3_portrait": {
+    "generation_id": "804df787-098f-43f6-8dc4-4f3b3dc298e7",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "2b622c28-217d-4114-b3ef-05f2c7724714"
+    ]
+  },
+  "daughter0_sprite": {
+    "generation_id": "1e1290db-dbf2-42a6-b1b5-e35e79185df3",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "4780de64-8fea-46f4-b357-3f57e60b018e"
+    ]
+  },
+  "daughter1_portrait": {
+    "generation_id": "6c527f7a-4b9f-4a61-8936-6b2da74cc92d",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "4780de64-8fea-46f4-b357-3f57e60b018e"
+    ]
+  },
+  "daughter2_portrait": {
+    "generation_id": "472af2a3-2254-4697-99b0-2d804754450c",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "4780de64-8fea-46f4-b357-3f57e60b018e"
+    ]
+  },
+  "daughter3_portrait": {
+    "generation_id": "72b8289b-c705-40fb-96c3-2f882834c104",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "4780de64-8fea-46f4-b357-3f57e60b018e"
+    ]
+  },
+  "cold_virus": {
+    "generation_id": "26649c2f-ff65-436e-b62d-0ce264317a08",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "cigarette_smoke": {
+    "generation_id": "063f717c-342d-44ff-900e-8a381e820053",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "smog_cloud": {
+    "generation_id": "73175414-101e-4e97-b3a9-5e87af14f03e",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "pollen": {
+    "generation_id": "47ed752f-a406-43c5-af40-06eba9b00805",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "dust": {
+    "generation_id": "aaa91c6e-8acb-46d2-b379-ed2b009dd69a",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "exhaust": {
+    "generation_id": "75642a95-6d61-4537-9392-95528c24cf28",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "soap": {
+    "generation_id": "27cc1701-9aab-4173-81af-12c9f288d1e3",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "steam": {
+    "generation_id": "22461049-55e1-42d6-a8db-02bb502ab28a",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "syrup": {
+    "generation_id": "db3351f0-b163-479c-9bef-c1348690fea4",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "marble": {
+    "generation_id": "d86e30b6-2d13-487d-a6fd-38cccfe377f8",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "cart": {
+    "generation_id": "fc2f35a2-c31b-47d1-92a7-7a073e7de531",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "balloon": {
+    "generation_id": "c886113b-5ba4-4f5f-a573-81af00c4410f",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "noise": {
+    "generation_id": "86aee0f5-394e-4bf0-a1d9-96c9424d0496",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "playground": {
+    "generation_id": "6524b630-01ad-4124-94eb-09edf816337a",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "mall": {
+    "generation_id": "04898240-880a-487d-ad9c-1c9279eddcba",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "amusement": {
+    "generation_id": "9618d285-33d4-45b6-81f5-a234c9b5d409",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "theme": {
+    "generation_id": "8a9e11c0-4eaf-4638-9203-6830d34bb9e3",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "cafe": {
+    "generation_id": "3b9989b8-8d0a-48d6-98c8-7b17ed5fbc43",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "props": {
+    "generation_id": "730edccb-92f4-4db3-b595-b6885ca7d69f",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "ui": {
+    "generation_id": "4ff2ec40-3985-4aca-9d3d-2415da313ce0",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "effects": {
+    "generation_id": "1435e12d-82e7-4bab-8277-6e7ec80ec164",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34"
+    ]
+  },
+  "dad1_sprite": {
+    "generation_id": "546a4b90-325a-4fc5-8bd8-a0880f4b34f6",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "22848064-d6bc-4359-ba14-36e555473613"
+    ]
+  },
+  "dad2_sprite": {
+    "generation_id": "dfd06a5b-92eb-4d01-9df1-b02f12661ed5",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "19db0f6c-eed8-4cc1-a6dc-9aa60a510890"
+    ]
+  },
+  "dad3_sprite": {
+    "generation_id": "1ede06fc-faed-43ab-8284-9246d822a62e",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "fbbf16a3-c25b-4a9d-91d5-00f69ccb6515"
+    ]
+  },
+  "mom1_sprite": {
+    "generation_id": "1ca86aed-3d64-4da4-be1f-7207c881cfef",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "9904c67a-30e1-4307-9d7f-0e1917004e2c"
+    ]
+  },
+  "son1_sprite": {
+    "generation_id": "b5d8f9a2-b25e-4846-a15e-da560478ef4a",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "726bec5a-b36a-4296-8b56-1243a5221de2"
+    ]
+  },
+  "son3_sprite": {
+    "generation_id": "2f7878b2-a864-4266-b288-ef97eaa5d263",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "804df787-098f-43f6-8dc4-4f3b3dc298e7"
+    ]
+  },
+  "mom2_sprite": {
+    "generation_id": "0f1b5ab2-58f8-43f4-b3d8-1f0eefc40ff4",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "03811f5d-54a7-4e5a-be95-ba17e8c4bf3e"
+    ]
+  },
+  "mom3_sprite": {
+    "generation_id": "6c6eb5f8-c095-43ee-8621-1001c3fbf0d6",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "26420141-5139-4de5-ba3d-47160847973d"
+    ]
+  },
+  "son2_sprite": {
+    "generation_id": "52ddf8f9-e59e-4cb7-aef6-ff91f6348aaa",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "8a8383dd-6820-42bd-b73a-b7ba4c1ef023"
+    ]
+  },
+  "daughter1_sprite": {
+    "generation_id": "6edbcd03-31ee-43ce-a26b-be0cd13fbf78",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "6c527f7a-4b9f-4a61-8936-6b2da74cc92d"
+    ]
+  },
+  "daughter2_sprite": {
+    "generation_id": "21090c43-04c3-462c-9514-bb030946b36e",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "472af2a3-2254-4697-99b0-2d804754450c"
+    ]
+  },
+  "daughter3_sprite": {
+    "generation_id": "7d06219e-2ff1-41ea-8f8a-3043b71ffca8",
+    "reference_ids": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "72b8289b-c705-40fb-96c3-2f882834c104"
+    ]
+  }
+}

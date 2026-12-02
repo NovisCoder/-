@@ -99,6 +99,18 @@ func _fill_cards(box: Container, cards: Array[UpgradeData]) -> ButtonGroup:
 		content.add_child(_card_label(head, 15, head_color, false))
 		content.add_child(_card_label(data.title, 23, Color(1, 0.95, 0.8), true))
 		content.add_child(_card_label(data.description, 16, Color(0.9, 0.92, 0.9), false))
+		var artwork := TextureRect.new()
+		artwork.texture = preload("res://assets/art/game_art.gd").art_texture("ui_%d" % posmod(data.branch, 4))
+		artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		artwork.modulate.a = 0.65
+		artwork.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		artwork.offset_left = -38
+		artwork.offset_right = -8
+		artwork.offset_top = 8
+		artwork.offset_bottom = 38
+		card.add_child(artwork)
 		card.add_child(content)
 		box.add_child(card)
 	return group
