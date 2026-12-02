@@ -64,3 +64,7 @@ GitHub Actions의 `Task approval integration (no paid calls)`에서 테스트 �
 검수 PR까지 진행하는 작업에서는 매니페스트의 `publication`에 `repository`, `base_branch`, `title`을 지정한다. 검수 브랜치 게시가 허용된 환경에서 `--publish`를 붙이면, 로컬 검수를 통과한 번들로 새 검수 브랜치를 만들고 draft PR을 연다. Git 푸시 인증과 PR 쓰기·Actions 조회 권한이 필요하다. 토큰 환경 변수를 우선 사용하고, 없으면 기존 Git 자격 증명 도우미에서 읽는다. 해당 커밋의 Godot QA가 끝날 때까지 기다리며, 시간 초과 후 재실행하면 이미 생성한 PR을 재사용한다.
 
 비용 승인 원장을 연결하는 작업은 매니페스트의 `submission.plan`, `submission.ledger`에 파일 위치를 지정하고 에셋마다 `job_key`를 적는다. 인계 실행기는 기록된 생성 ID와 참조 ID가 일치하는 에셋만 가져온다.
+
+통합 검증에서 승인된 짧은 Claude 작업을 직접 실행하려면 매니페스트에 `claude_task`의 `executable`, `target`, `prompt`를 지정하고 `--allow-claude`로 시작한다. 검증 모드는 Claude 구독으로 한 번만 호출하고, 도구를 끈 상태에서 받은 텍스트를 별도 Git 복사본의 에셋 문서로 적용한다. 응답 기록을 저장하면 재개 시 실제 모델 호출을 건너뛴다. 게임 기능 구현은 기존 Claude 완료 커밋 입력을 사용한다.
+
+완료된 힉스필드 결과의 HTTPS 주소를 에셋의 `result_url`에 적으면 로컬 파일 복사 대신 직접 내려받아 생성 ID와 해시를 확인한다. 신규 이미지 요청과 재생성은 비용 승인 원장에 남긴다. 실행 로그로 Claude 프로세스, 다운로드, Godot 검수, 검수 PR 및 GitHub QA를 연결해 확인할 수 있다.

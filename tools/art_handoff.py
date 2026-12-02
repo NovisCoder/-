@@ -13,6 +13,8 @@ import stat
 import tempfile
 import time
 import uuid
+from urllib.parse import urlparse
+from urllib.request import urlopen
 import zipfile
 
 
@@ -34,7 +36,7 @@ def command(args, *, cwd=None, env=None, timeout=120, log=None):
 
 
 def validate_manifest(plan):
-    for key in ("base", "claude_commit"):
+    for key in (("base",) if "claude_task" in plan else ("base", "claude_commit")):
         if not re.fullmatch(r"[0-9a-f]{40}", plan[key]):
             raise ValueError(f"{key} must be a full Git commit SHA")
     paths = set()
@@ -74,6 +76,71 @@ def validate_submission(plan):
         used.add(key)
 
 
+def apply_claude_task(task, checkout, run):
+    path = PurePosixPath(task["target"])
+    if (path.parts[:2] != ("game", "assets") or ".." in path.parts
+            or ":" in str(path) or chr(92) in str(path) or path.suffix != ".md"):
+        raise ValueError("The Claude text task must target a Markdown file under game/assets")
+    target = checkout / str(path)
+    if checkout.resolve() not in target.resolve().parents:
+        raise ValueError("Claude text target escapes the review checkout")
+    exe = Path(task["executable"]).resolve(strict=True)
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(("ANTHROPIC_", "CLAUDE_CODE_USE_"))
+           and key.upper() != "CLAUDE_CODE_OAUTH_TOKEN"}
+    reservation = run / "claude-started.json"
+    receipt = run / "claude-response.json"
+    signature = hashlib.sha256(json.dumps(task, sort_keys=True).encode()).hexdigest()
+    if receipt.exists():
+        result = json.loads(receipt.read_text(encoding="utf-8"))
+        if result["signature"] != signature:
+            raise ValueError("Claude result belongs to a different task")
+    else:
+        if reservation.exists():
+            raise ValueError("Claude request was reserved. Check the original execution before retrying.")
+        account = json.loads(command([exe, "auth", "status", "--json"], env=env))
+        if not account.get("loggedIn") or account.get("authMethod") != "claude.ai":
+            raise ValueError("Claude subscription login is required")
+        save(reservation, {"signature": signature})
+        reply = json.loads(command(
+            [exe, "--print", "--model", "haiku", "--tools", "",
+             "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+             "--no-session-persistence", "--max-turns", "1", "--output-format", "json",
+             task["prompt"]], cwd=checkout, env=env, timeout=90))
+        body = reply.get("result", "").strip()
+        if reply.get("is_error") or not body or len(body) > 8192:
+            raise ValueError("Claude returned an invalid text task result")
+        result = {"signature": signature, "body": body}
+        save(receipt, result)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(result["body"] + "\n", encoding="utf-8")
+    command(["git", "add", "--", str(path)], cwd=checkout)
+    command(["git", "-c", "user.name=Local art handoff", "-c",
+             "user.email=art-handoff@localhost", "commit", "-m", "Apply Claude art task"],
+            cwd=checkout, log=run / "handoff.log")
+
+
+def copy_asset(asset, target):
+    if "result_url" not in asset:
+        data = Path(asset["source"]).read_bytes()
+    else:
+        url = asset["result_url"]
+        location = urlparse(url)
+        allowed_host = "d8j0ntlcm91z4.cloudfront.net"
+        if (location.scheme != "https" or location.netloc != allowed_host
+                or asset["generation_id"] not in location.path):
+            raise ValueError("Asset URL does not match the approved Higgsfield result")
+        with urlopen(url, timeout=30) as response:
+            if urlparse(response.geturl()).netloc != allowed_host:
+                raise ValueError("Higgsfield asset redirected to an unexpected host")
+            data = response.read(32 * 1024 * 1024 + 1)
+        if len(data) > 32 * 1024 * 1024:
+            raise ValueError("Higgsfield asset exceeds the transfer limit")
+    if hashlib.sha256(data).hexdigest() != asset["sha256"]:
+        raise ValueError(f"Asset does not match manifest: {target.name}")
+    target.write_bytes(data)
+
+
 @contextmanager
 def scratch(run, prefix):
     folder = Path(tempfile.mkdtemp(prefix=prefix, dir=run)).resolve()
@@ -96,20 +163,20 @@ def assemble(plan, run, candidate, prepare_publication=False):
         command(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks",
                  Path(plan["repo"]).resolve(strict=True), checkout])
         command(["git", "checkout", "--quiet", "--detach", plan["base"]], cwd=checkout)
-        command(["git", "fetch", "--quiet", "--no-tags",
-                 Path(plan["claude_repo"]).resolve(strict=True), plan["claude_commit"]], cwd=checkout)
-        command(["git", "-c", "user.name=Local art handoff", "-c",
-                 "user.email=art-handoff@localhost", "cherry-pick", plan["claude_commit"]],
-                cwd=checkout, log=run / "handoff.log")
+        if "claude_task" in plan:
+            apply_claude_task(plan["claude_task"], checkout, run)
+        else:
+            command(["git", "fetch", "--quiet", "--no-tags",
+                     Path(plan["claude_repo"]).resolve(strict=True), plan["claude_commit"]], cwd=checkout)
+            command(["git", "-c", "user.name=Local art handoff", "-c",
+                     "user.email=art-handoff@localhost", "cherry-pick", plan["claude_commit"]],
+                    cwd=checkout, log=run / "handoff.log")
         for asset in plan["assets"]:
-            source = Path(asset["source"])
-            if digest(source) != asset["sha256"]:
-                raise ValueError(f"Asset does not match manifest: {source.name}")
             target = checkout / asset["target"]
             if checkout.resolve() not in target.resolve().parents:
                 raise ValueError(f"Asset target escapes checkout: {target}")
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
+            copy_asset(asset, target)
             command(["git", "add", "--", asset["target"]], cwd=checkout)
         tree = command(["git", "write-tree"], cwd=checkout)
         archive = Path(folder) / "candidate.zip"
@@ -251,6 +318,8 @@ def publication_token(repository):
 def execute(args):
     plan = json.loads(args.manifest.read_text(encoding="utf-8"))
     validate_manifest(plan)
+    if "claude_task" in plan and not (args.allow_claude or (args.run_dir / "claude-response.json").is_file()):
+        raise ValueError("Starting Claude requires explicit --allow-claude authorization")
     validate_submission(plan)
     tests = plan["tests"]
     if not tests or any(not re.fullmatch(r"test_step[0-9]+", test) for test in tests):
@@ -319,4 +388,5 @@ if __name__ == "__main__":
     parser.add_argument("--godot", type=Path, required=True)
     parser.add_argument("--assemble-only", action="store_true")
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--allow-claude", action="store_true")
     execute(parser.parse_args())

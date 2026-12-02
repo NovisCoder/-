@@ -11,6 +11,7 @@ on:
       - 'tools/art_submission_ledger.py'
       - 'tools/test_art_submission_ledger.py'
       - 'tools/test_art_publication.py'
+      - 'tools/test_art_producers.py'
       - 'tools/run_godot_tests.sh'
       - '.github/workflows/godot-qa.yml'
   push:
