@@ -48,3 +48,13 @@ GitHub Actions의 `Task approval integration (no paid calls)`에서 테스트 �
   "forbidden_paths": []
 }
 ```
+
+### 무과금 로컬 아트 인계
+
+`tools/art_handoff.py <manifest.json> <run-dir> --godot <Godot 콘솔 실행 파일>`은 완료된 결과물을 검수용 Godot ZIP으로 묶는다.
+
+- 매니페스트의 `repo`와 `claude_repo`는 로컬 Git 저장소 경로다. `base`와 `claude_commit`은 적용 대상과 완료된 Claude 작업의 전체 SHA다.
+- `assets`의 각 항목에 로컬 `source`, `game/assets/` 아래의 `target`, 힉스필드 `generation_id`, `reference_ids`, 파일 `sha256`을 적는다. `tests`에는 `test_step19`처럼 실행할 테스트 이름을 적는다.
+- 별도 복사본에 완료 커밋을 적용한 뒤 에셋을 결합한다. 저장 파일이 분리된 폴더에서 Godot 가져오기와 테스트를 실행한다. 통과한 후보만 `review.zip`으로 전달한다.
+- 같은 작업 폴더와 입력으로 다시 실행하면 `state.json` 및 ZIP 해시를 검사해 이전에 통과한 단계를 재사용한다. `--assemble-only`로 조립 후에 멈추고 재개를 시험할 수 있다. 입력을 바꾸면 새 작업 폴더를 사용한다.
+- 이 단계의 입력은 이미 생성하거나 구현한 결과다. Claude Code 시작과 힉스필드 생성은 기존 승인 경로를 이용한다. GitHub 검수는 검수 PR에 올린 뒤 별도로 실행된다.
