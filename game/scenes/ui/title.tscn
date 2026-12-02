@@ -150,7 +150,7 @@ text = "시작하기"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.75, 0.72, 1)
 theme_override_font_sizes/font_size = 16
-text = "WASD 또는 방향키로 이동 · 공격은 자동\n적을 피하고 보석을 모아 오래 버티세요."
+text = "이동: WASD / 방향키 · 공격: 자동 · 교대: Q\n적을 피하고 보석을 모아 오래 버티세요."
 horizontal_alignment = 1
 
 [node name="DisplaySettingsButton" type="Button" parent="Center/VBox"]

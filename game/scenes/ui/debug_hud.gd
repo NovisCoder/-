@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 	lines.append("")
 	lines.append("[1] damage parent 20   [2] knock down parent   [3] try damage baby 20")
 	lines.append("[4] spawn 8 enemies   [5] auto spawn on/off   [6] show attack range   [7] level up   [8] parent specials")
-	lines.append("[9] clear enemies   [0] restart   [T] time +1 min   [W] weapons +1   [Q] swap parent/baby")
+	lines.append("[9] clear enemies   [0] restart   [T] time +1 min   [L] weapons +1   [Q] swap parent/baby")
 	label.text = "\n".join(lines)
 
 	game_over_label.visible = GameManager.state == GameManager.State.GAME_OVER

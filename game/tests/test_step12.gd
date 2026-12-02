@@ -77,6 +77,11 @@ func _physics_process(_delta: float) -> bool:
 			check("HUD 시간 01:04", hud("%TimeLabel").text == "01:04")
 			check("부모 1분 → 골드 10 (30초마다 5)", gm().get_gold() == 10 and hud("%GoldLabel").text == "골드 10")
 			key(KEY_W)
+		39:
+			check("이동 W로는 무기가 강화되지 않음",
+				hud("%WeaponLines").text.contains("보호의 빛 Lv1")
+				and not hud("%WeaponLines").text.contains("세 갈래 손길"))
+			key(KEY_L)
 		42:
 			check("무기 얻으면 HUD 무기 줄 갱신", hud("%WeaponLines").text.contains("세 갈래 손길 Lv1"))
 			key(KEY_2)

@@ -12,7 +12,7 @@ extends Node
 ## 9 : 적 모두 없애기
 ## 0 : 새 판 시작 (씬 다시 불러오기)
 ## T : 시간 +1분 (난이도와 등장하는 적을 미리 확인)
-## W : 부모·아기 무기를 모두 1레벨씩 올리기 (없으면 새로 얻음)
+## L : 부모·아기 무기를 모두 1레벨씩 올리기 (없으면 새로 얻음)
 ## Tab : 개발용 정보(영어 글자) 보이기/숨기기
 ##
 ## F키 대신 숫자 키를 쓰는 이유: 에디터 안에서 게임을 실행할 때
@@ -71,7 +71,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if spawner:
 				spawner.clear_all()
 				print("[테스트] 적 모두 없앰")
-		KEY_W:
+		KEY_L:
 			_level_up_all_weapons()
 		KEY_T:
 			if spawner:

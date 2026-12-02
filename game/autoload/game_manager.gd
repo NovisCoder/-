@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------
 
 ## Q 키. 일시정지 중에는 이 노드가 입력을 받지 않으며, can_swap() 도 한 번 더 막습니다.
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("swap") and not event.is_echo():
 		if swap():
 			get_viewport().set_input_as_handled()

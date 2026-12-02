@@ -21,6 +21,7 @@ const XP_COLOR := Color(0.45, 0.9, 1.0)
 @onready var sub_bar: ProgressBar = %SubBar
 @onready var time_label: Label = %TimeLabel
 @onready var level_label: Label = %LevelLabel
+@onready var swap_button: Button = %SwapButton
 @onready var kills_label: Label = %KillsLabel
 @onready var gold_label: Label = %GoldLabel
 @onready var weapon_lines: RichTextLabel = %WeaponLines
@@ -37,6 +38,7 @@ func _ready() -> void:
 	_style_bar(xp_bar, XP_COLOR, 0)
 	%DebugHint.visible = OS.is_debug_build()
 	GameManager.state_changed.connect(_on_state_changed)
+	swap_button.pressed.connect(GameManager.swap)
 
 
 ## 막대 모양 꾸미기: 어두운 바탕 + 색 채움
@@ -85,10 +87,11 @@ func _process(_delta: float) -> void:
 		status.append("무적 %.1f초" % main.get_invincible_left())
 	if alone and GameManager.inherited != "":
 		status.append("유산: %s" % GameManager.inherited)
-	if GameManager.state == GameManager.State.PARENT_ACTIVE and not GameManager.is_transitioning:
-		var cd := GameManager.get_swap_cooldown_left()
-		status.append("Q 교대 %.1f초" % cd if cd > 0.0 else "Q 교대")
 	main_status.text = "   ".join(status)
+	var cooldown := GameManager.get_swap_cooldown_left()
+	swap_button.visible = parent_alive and GameManager.state == GameManager.State.PARENT_ACTIVE
+	swap_button.disabled = not GameManager.can_swap()
+	swap_button.text = "교대 대기 %.1f초" % cooldown if cooldown > 0.0 else "Q  부모 ↔ 아기 교대"
 
 	# 작게: 다른 캐릭터
 	if parent_main:
