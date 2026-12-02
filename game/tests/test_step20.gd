@@ -82,14 +82,12 @@ func _run() -> void:
 	check("출발 버튼에 초점", lobby.get_node("%BeginButton").has_focus())
 	check("기본 선택: 아빠·아들 카드", lobby.get_node("%ParentCard0").button_pressed and lobby.get_node("%BabyCard0").button_pressed)
 	check("타이틀과 공용 4K 배경", lobby.get_node("Background").texture == load("res://assets/art/nursery_reference.jpg"))
-	var no_art: bool = not ResourceLoader.exists("res://assets/lobby/portrait_dad.png")
-	if no_art:
-		check("그림 파일 없으면 자리 표시", not lobby.get_node("%ParentPortrait").has_art())
+	check("기본 초상화 텍스처 적용", lobby.get_node("%ParentPortrait").has_art() and lobby.get_node("%BabyPortrait").has_art())
 	check("큰 초상화: 아빠·아들", lobby.get_node("%ParentPortrait").key == "dad" and lobby.get_node("%BabyPortrait").key == "son")
 
 	# ---- 마우스·코드로 바꾸면 즉시 갱신 ----
 	lobby.get_node("%ParentCard1").button_pressed = true
-	check("엄마 선택 → 초상화·이름 즉시 갱신", lobby.get_node("%ParentPortrait").key == "mom" and lobby.get_node("%ParentName").text == "엄마")
+	check("엄마 선택 → 초상화·이름 즉시 갱신", lobby.get_node("%ParentPortrait").has_art() and lobby.get_node("%ParentPortrait").key == "mom" and lobby.get_node("%ParentName").text == "엄마")
 	check("엄마 선택 → GameManager.parent_type = MOM", gm().parent_type == gm().ParentType.MOM)
 	check("버튼 그룹: 아빠 카드 꺼짐", not lobby.get_node("%ParentCard0").button_pressed)
 
@@ -107,7 +105,7 @@ func _run() -> void:
 	check("방향키로 딸 카드까지 초점 이동", moved)
 	key(KEY_ENTER)
 	await frames(2)
-	check("Enter → 딸 선택, 초상화 즉시 갱신", target.button_pressed and lobby.get_node("%BabyPortrait").key == "daughter" and lobby.get_node("%BabyName").text == "딸")
+	check("Enter → 딸 선택, 초상화 즉시 갱신", target.button_pressed and lobby.get_node("%BabyPortrait").has_art() and lobby.get_node("%BabyPortrait").key == "daughter" and lobby.get_node("%BabyName").text == "딸")
 	check("딸 선택 → GameManager.baby_gender = DAUGHTER", gm().baby_gender == gm().BabyGender.DAUGHTER)
 
 	# ---- 화면 설정 창 ----
