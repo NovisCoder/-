@@ -34,6 +34,21 @@ class ArtProducersTest(unittest.TestCase):
                     apply_claude_task(task, checkout, root)
                 call.assert_not_called()
 
+    def test_generated_file_mode_rejects_files_outside_declared_scope(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            exe = root / "claude"
+            exe.touch()
+            checkout = root / "repo"
+            checkout.mkdir()
+            task = {"executable": str(exe), "paths": ["game/tests/test_step21.gd"], "prompt": "Test"}
+            status = json.dumps({"loggedIn": True, "authMethod": "claude.ai"})
+            response = json.dumps({"result": json.dumps({"game/project.godot": "unexpected"})})
+            with patch("art_handoff.command", side_effect=[status, response]):
+                with self.assertRaisesRegex(ValueError, "outside the declared scope"):
+                    apply_claude_task(task, checkout, root)
+            self.assertFalse((checkout / "game/project.godot").exists())
+
     def test_asset_download_rejects_unrelated_url_before_requesting_it(self):
         with patch("art_handoff.urlopen") as fetch:
             asset = {"result_url": "https://example.com/fixture.png", "generation_id": "fixture"}

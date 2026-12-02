@@ -76,14 +76,30 @@ def validate_submission(plan):
         used.add(key)
 
 
+def claude_targets(task, checkout):
+    file_mode = "paths" in task
+    requested = task["paths"] if file_mode else [task["target"]]
+    if not requested or len(requested) != len(set(requested)) or len(requested) > 12:
+        raise ValueError("Claude task needs between one and twelve unique file paths")
+    targets = {}
+    for name in requested:
+        path = PurePosixPath(name)
+        folders = {"assets", "scenes", "data", "tests"} if file_mode else {"assets"}
+        suffixes = {".md", ".gd", ".tscn", ".tres"} if file_mode else {".md"}
+        if (path.as_posix() != name or len(path.parts) < 3 or path.parts[0] != "game"
+                or path.parts[1] not in folders or ".." in path.parts
+                or ":" in name or chr(92) in name or path.suffix not in suffixes):
+            raise ValueError(f"Invalid Claude task path: {name}")
+        target = checkout / name
+        if checkout.resolve() not in target.resolve().parents:
+            raise ValueError("Claude target escapes the review checkout")
+        targets[name] = target
+    return targets
+
+
 def apply_claude_task(task, checkout, run):
-    path = PurePosixPath(task["target"])
-    if (path.parts[:2] != ("game", "assets") or ".." in path.parts
-            or ":" in str(path) or chr(92) in str(path) or path.suffix != ".md"):
-        raise ValueError("The Claude text task must target a Markdown file under game/assets")
-    target = checkout / str(path)
-    if checkout.resolve() not in target.resolve().parents:
-        raise ValueError("Claude text target escapes the review checkout")
+    targets = claude_targets(task, checkout)
+    file_mode = "paths" in task
     exe = Path(task["executable"]).resolve(strict=True)
     env = {key: value for key, value in os.environ.items()
            if not key.upper().startswith(("ANTHROPIC_", "CLAUDE_CODE_USE_"))
@@ -101,20 +117,37 @@ def apply_claude_task(task, checkout, run):
         account = json.loads(command([exe, "auth", "status", "--json"], env=env))
         if not account.get("loggedIn") or account.get("authMethod") != "claude.ai":
             raise ValueError("Claude subscription login is required")
+        prompt = task["prompt"]
+        if file_mode:
+            existing = {name: path.read_text(encoding="utf-8") if path.exists() else None
+                        for name, path in targets.items()}
+            context = json.dumps(existing, ensure_ascii=False)
+            if len(context) + len(prompt) > 45000:
+                raise ValueError("Claude task input exceeds the bounded file-edit mode")
+            prompt += ("\nReturn only a JSON object mapping requested paths to their full new UTF-8 "
+                       "file contents. No code fences or explanation. Existing files (null means new):\n"
+                       + context)
+
         save(reservation, {"signature": signature})
         reply = json.loads(command(
             [exe, "--print", "--model", "haiku", "--tools", "",
              "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
              "--no-session-persistence", "--max-turns", "1", "--output-format", "json",
-             task["prompt"]], cwd=checkout, env=env, timeout=90))
+             prompt], cwd=checkout, env=env, timeout=90))
         body = reply.get("result", "").strip()
-        if reply.get("is_error") or not body or len(body) > 8192:
+        if reply.get("is_error") or not body or len(body) > (60000 if file_mode else 8192):
             raise ValueError("Claude returned an invalid text task result")
         result = {"signature": signature, "body": body}
         save(receipt, result)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(result["body"] + "\n", encoding="utf-8")
-    command(["git", "add", "--", str(path)], cwd=checkout)
+    contents = json.loads(result["body"]) if file_mode else {task["target"]: result["body"]}
+    if (not isinstance(contents, dict) or not contents or not set(contents) <= set(targets)
+            or any(not isinstance(body, str) or not body.strip() for body in contents.values())):
+        raise ValueError("Claude returned files outside the declared scope")
+    for name, body in contents.items():
+        target = targets[name]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body.rstrip() + "\n", encoding="utf-8")
+    command(["git", "add", "--", *contents], cwd=checkout)
     command(["git", "-c", "user.name=Local art handoff", "-c",
              "user.email=art-handoff@localhost", "commit", "-m", "Apply Claude art task"],
             cwd=checkout, log=run / "handoff.log")
