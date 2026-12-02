@@ -3,7 +3,7 @@ extends SceneTree
 const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 6단계 자동 점검: 타이틀 → (엄마·딸 선택) → 플레이 → 부모 쓰러짐 → 아기 쓰러짐 → 결과 → 다시 하기 → 타이틀
 
-const SCENE_CHECKPOINTS := {5: "Title", 10: "Main", 500: "Result", 505: "Main", 625: "Main", 805: "Result", 810: "Title"}
+const SCENE_CHECKPOINTS := {5: "Title", 7: "Lobby", 10: "Main", 500: "Result", 505: "Main", 625: "Main", 805: "Result", 810: "Title"}
 const MAX_SCENE_WAIT_TICKS := 120
 
 var scene_wait_ticks := 0
@@ -48,12 +48,15 @@ func _physics_process(_delta: float) -> bool:
 		5:
 			check("시작 화면 = 타이틀", scene_name() == "Title")
 			check("타이틀 한글 제목", current_scene.get_node("Center/VBox/TitleLabel").text == "아기를 지켜라")
-			check("기본 선택: 아빠·아들", current_scene.get_node("%DadButton").button_pressed and current_scene.get_node("%SonButton").button_pressed)
 			check("시작 버튼에 초점", current_scene.get_node("%StartButton").has_focus())
-			current_scene.get_node("%MomButton").button_pressed = true
-			current_scene.get_node("%DaughterButton").button_pressed = true
-			check("버튼 그룹: 엄마 누르면 아빠 꺼짐", not current_scene.get_node("%DadButton").button_pressed)
 			current_scene.get_node("%StartButton").pressed.emit()
+		7:  # 타이틀 '시작하기' → 선택 로비 (카드 이름: ParentCard0=아빠, 1=엄마 / BabyCard0=아들, 1=딸)
+			check("시작 → 선택 로비", scene_name() == "Lobby")
+			check("기본 선택: 아빠·아들", current_scene.get_node("%ParentCard0").button_pressed and current_scene.get_node("%BabyCard0").button_pressed)
+			current_scene.get_node("%ParentCard1").button_pressed = true
+			current_scene.get_node("%BabyCard1").button_pressed = true
+			check("버튼 그룹: 엄마 누르면 아빠 꺼짐", not current_scene.get_node("%ParentCard0").button_pressed)
+			current_scene.get_node("%BeginButton").pressed.emit()
 		10:
 			check("시작 → 메인 게임", scene_name() == "Main")
 			check("선택 저장: 엄마·딸", gm().parent_type == 1 and gm().baby_gender == 1)
@@ -110,7 +113,7 @@ func _physics_process(_delta: float) -> bool:
 			current_scene.get_node("%TitleButton").pressed.emit()
 		810:
 			check("결과 → 타이틀로", scene_name() == "Title")
-			check("타이틀에 지난 선택 유지 (엄마·딸)", current_scene.get_node("%MomButton").button_pressed and current_scene.get_node("%DaughterButton").button_pressed)
+			check("타이틀로 돌아와도 지난 선택 유지 (엄마·딸)", gm().parent_type == 1 and gm().baby_gender == 1)
 			print("RESULT fails=", fails)
 			return true
 	return false

@@ -3,7 +3,7 @@ extends SceneTree
 const SaveGuard = preload("res://tests/test_save_guard.gd")
 # 11단계 점검: 골드, 기록 저장·불러오기, 결과·타이틀 표시, HUD 전환, Tab 개발용 표시
 
-const SCENE_CHECKPOINTS := {5: "Title", 10: "Main", 400: "Result", 405: "Main", 590: "Result", 595: "Title"}
+const SCENE_CHECKPOINTS := {5: "Title", 7: "Lobby", 10: "Main", 400: "Result", 405: "Main", 590: "Result", 595: "Title"}
 const MAX_SCENE_WAIT_TICKS := 120
 
 var scene_wait_ticks := 0
@@ -52,6 +52,8 @@ func _physics_process(_delta: float) -> bool:
 		5:
 			check("기록 없음: 타이틀 안내 문구", current_scene.get_node("%RecordLabel").text.contains("아직 기록이 없어요"))
 			current_scene.get_node("%StartButton").pressed.emit()
+		7:
+			current_scene.get_node("%BeginButton").pressed.emit()
 		10:
 			current_scene.get_node("EnemySpawner").enabled = false
 			check("HUD 있음", current_scene.has_node("Hud"))
