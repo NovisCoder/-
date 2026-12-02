@@ -60,3 +60,5 @@ GitHub Actions의 `Task approval integration (no paid calls)`에서 테스트 �
 - 이 단계의 입력은 이미 생성하거나 구현한 결과다. Claude Code 시작과 힉스필드 생성은 기존 승인 경로를 이용한다. GitHub 검수는 검수 PR에 올린 뒤 별도로 실행된다.
 
 `tools/art_submission_ledger.py`는 아트 견적서의 파일 해시와 크레딧 한도를 승인 기록에 묶는다. 견적서는 `max_credits`와 `jobs`를 포함하며, 각 작업에 `quote_ref`, `credits`, `reference_ids`를 적는다. 운영자는 사용자 승인 후에만 견적서 해시로 `approve`한다. 실행 전에 `reserve`로 슬롯을 기록하고, 성공 응답의 작업 ID는 `record`로 저장한다. 응답이 불명확하면 기존 예약을 확인하며 같은 작업을 자동 제출하지 않는다. 원장은 외부 서비스 호출이나 결제를 실행하지 않는다.
+
+검수 PR까지 진행하는 작업에서는 매니페스트의 `publication`에 `repository`, `base_branch`, `title`을 지정한다. 검수 브랜치 게시가 허용된 환경에서 `--publish`를 붙이면, 로컬 검수를 통과한 번들로 새 검수 브랜치를 만들고 draft PR을 연다. Git 푸시 인증과 PR 쓰기·Actions 조회 권한이 있는 `GH_TOKEN` 또는 `GITHUB_TOKEN`이 필요하다. 해당 커밋의 Godot QA가 끝날 때까지 기다리며, 시간 초과 후 재실행하면 이미 생성한 PR을 재사용한다.

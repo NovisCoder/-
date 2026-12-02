@@ -1,4 +1,4 @@
-"""Resume a local art handoff from existing Git and Higgsfield artifacts."""
+"""Resume an art handoff from existing Git and Higgsfield artifacts."""
 
 import argparse
 from contextlib import contextmanager
@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import stat
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -69,7 +70,7 @@ def scratch(run, prefix):
         shutil.rmtree(folder, onerror=clear_readonly)
 
 
-def assemble(plan, run, candidate):
+def assemble(plan, run, candidate, prepare_publication=False):
     with scratch(run, "assemble-") as folder:
         checkout = Path(folder) / "repo"
         command(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks",
@@ -95,7 +96,18 @@ def assemble(plan, run, candidate):
         command(["git", "archive", "--format=zip", f"--output={archive}", tree, "game"],
                 cwd=checkout)
         archive.replace(candidate)
-        return tree
+        if not prepare_publication:
+            return {"tree": tree}
+        applied = command(["git", "rev-parse", "HEAD"], cwd=checkout)
+        commit = command(["git", "-c", "user.name=Local art handoff", "-c",
+                          "user.email=art-handoff@localhost", "commit-tree", tree,
+                          "-p", applied, "-m", "Apply verified Higgsfield art"], cwd=checkout)
+        ref = "refs/heads/art-candidate"
+        command(["git", "update-ref", ref, commit], cwd=checkout)
+        bundle = folder / "candidate.bundle"
+        command(["git", "bundle", "create", bundle, ref, "^" + plan["base"]], cwd=checkout)
+        bundle.replace(run / "candidate.bundle")
+        return {"tree": tree, "commit": commit, "bundle_sha256": digest(run / "candidate.bundle")}
 
 
 def verify(candidate, godot, run, test_names):
@@ -139,6 +151,64 @@ def run_lock(path):
         yield
 
 
+def publish(plan, identity, assembled, run, github):
+    config = plan["publication"]
+    repo, base_branch = config["repository"], config["base_branch"]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("Invalid GitHub repository")
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", base_branch):
+        raise ValueError("Invalid publication base")
+    command(["git", "check-ref-format", "refs/heads/" + base_branch])
+    branch = "art-review/" + identity["manifest"][:24]
+    bundle = run / "candidate.bundle"
+    if digest(bundle) != assembled["bundle_sha256"]:
+        raise ValueError("Publication bundle differs from the recorded candidate")
+    destination = f"https://github.com/{repo}.git"
+    target_ref = "refs/heads/" + branch
+    base_ref = "refs/heads/" + base_branch
+    refs = command(["git", "ls-remote", destination, base_ref, target_ref])
+    refs = dict((ref, sha) for sha, ref in (line.split() for line in refs.splitlines()))
+    if refs.get(base_ref) != plan["base"]:
+        raise ValueError("GitHub base moved. Prepare a new run against that revision.")
+    remote_commit = refs.get(target_ref)
+    if remote_commit and remote_commit != assembled["commit"]:
+        raise ValueError("Review branch points at an unexpected revision")
+    if not remote_commit:
+        with scratch(run, "publish-") as folder:
+            checkout = folder / "repo"
+            command(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks",
+                     Path(plan["repo"]).resolve(strict=True), checkout])
+            command(["git", "fetch", "--quiet", bundle, "refs/heads/art-candidate"], cwd=checkout)
+            if command(["git", "rev-parse", "FETCH_HEAD"], cwd=checkout) != assembled["commit"]:
+                raise ValueError("Bundle does not contain the recorded commit")
+            command(["git", "push", "--force-with-lease=" + target_ref + ":",
+                     destination, "FETCH_HEAD:" + target_ref], cwd=checkout)
+    existing = github.open_prs(branch)
+    if existing:
+        return existing[0]
+    return github.create_pr(config["title"], branch, base_branch,
+                            "Local Godot QA passed. Automated art handoff review.")
+
+
+def await_github_qa(github, commit, timeout=600):
+    deadline = time.monotonic() + timeout
+    path = ("/actions/workflows/godot-qa.yml/runs"
+            f"?event=pull_request&head_sha={commit}&per_page=10")
+    while True:
+        code, body = github._req(path)
+        if code != 200:
+            raise RuntimeError(f"Could not read GitHub QA (HTTP {code})")
+        match = next((run for run in body["workflow_runs"] if run["head_sha"] == commit), None)
+        if match and match["status"] == "completed":
+            if match["conclusion"] != "success":
+                raise RuntimeError(f"GitHub QA {match['conclusion']}: {match['html_url']}")
+            return match["html_url"]
+        wait = deadline - time.monotonic()
+        if wait <= 0:
+            raise TimeoutError("GitHub QA did not finish within the wait limit. Resume the run to check again.")
+        time.sleep(min(15, wait))
+
+
 def execute(args):
     plan = json.loads(args.manifest.read_text(encoding="utf-8"))
     validate_manifest(plan)
@@ -160,8 +230,8 @@ def execute(args):
         complete = state["complete"]
         candidate = run / "candidate.zip"
         if "assemble" not in complete:
-            tree = assemble(plan, run, candidate)
-            complete["assemble"] = {"tree": tree, "sha256": digest(candidate)}
+            assembled = assemble(plan, run, candidate, "publication" in plan)
+            complete["assemble"] = dict(assembled, sha256=digest(candidate))
             save(state_path, state)
             print("DONE assemble")
         else:
@@ -185,6 +255,23 @@ def execute(args):
         if digest(output) != complete["assemble"]["sha256"]:
             raise ValueError("Review ZIP does not match the verified candidate")
         print(f"READY {output}")
+        if args.publish:
+            if "publication" not in plan:
+                raise ValueError("Publication was not defined in this manifest")
+            if "github_qa" not in complete:
+                from dev_agent import GitHubClient
+
+                token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+                if not token:
+                    raise ValueError("GitHub publication requires an authenticated token")
+                client = GitHubClient(plan["publication"]["repository"], token, run)
+                if "publication" not in complete:
+                    complete["publication"] = publish(plan, identity, complete["assemble"], run, client)
+                    save(state_path, state)
+                complete["github_qa"] = await_github_qa(client, complete["assemble"]["commit"])
+                save(state_path, state)
+            print(f"GITHUB QA {complete['github_qa']}")
+            print(f"REVIEW {complete['publication']}")
 
 
 if __name__ == "__main__":
@@ -193,4 +280,5 @@ if __name__ == "__main__":
     parser.add_argument("run_dir", type=Path)
     parser.add_argument("--godot", type=Path, required=True)
     parser.add_argument("--assemble-only", action="store_true")
+    parser.add_argument("--publish", action="store_true")
     execute(parser.parse_args())

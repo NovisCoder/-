@@ -43,6 +43,8 @@ def main():
             "repo": str(repo), "base": BASE, "claude_repo": str(repo),
             "claude_commit": LOBBY, "assets": assets,
             "tests": ["test_step19", "test_step20"],
+            "publication": {"repository": "fixture/review", "base_branch": "review-base",
+                            "title": "Fixture review"},
         })
         run = [sys.executable, "-B", str(repo / "tools/art_handoff.py"),
                str(manifest), str(output), "--godot", str(args.godot.absolute())]
@@ -55,6 +57,7 @@ def main():
             print(report, end="")
             if any(marker not in report.splitlines() for marker in required):
                 raise RuntimeError(f"Unexpected checkpoint state: {report}")
+        subprocess.check_call(["git", "bundle", "list-heads", str(output / "candidate.bundle")])
         if digest(output / "candidate.zip") != digest(output / "review.zip"):
             raise RuntimeError("Review ZIP differs from the verified candidate")
 
