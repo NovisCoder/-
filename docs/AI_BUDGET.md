@@ -58,3 +58,5 @@ GitHub Actions의 `Task approval integration (no paid calls)`에서 테스트 �
 - 별도 복사본에 완료 커밋을 적용한 뒤 에셋을 결합한다. 저장 파일이 분리된 폴더에서 Godot 가져오기와 테스트를 실행한다. 통과한 후보만 `review.zip`으로 전달한다.
 - 같은 작업 폴더와 입력으로 다시 실행하면 `state.json` 및 ZIP 해시를 검사해 이전에 통과한 단계를 재사용한다. `--assemble-only`로 조립 후에 멈추고 재개를 시험할 수 있다. 입력을 바꾸면 새 작업 폴더를 사용한다.
 - 이 단계의 입력은 이미 생성하거나 구현한 결과다. Claude Code 시작과 힉스필드 생성은 기존 승인 경로를 이용한다. GitHub 검수는 검수 PR에 올린 뒤 별도로 실행된다.
+
+`tools/art_submission_ledger.py`는 아트 견적서의 파일 해시와 크레딧 한도를 승인 기록에 묶는다. 견적서는 `max_credits`와 `jobs`를 포함하며, 각 작업에 `quote_ref`, `credits`, `reference_ids`를 적는다. 운영자는 사용자 승인 후에만 견적서 해시로 `approve`한다. 실행 전에 `reserve`로 슬롯을 기록하고, 성공 응답의 작업 ID는 `record`로 저장한다. 응답이 불명확하면 기존 예약을 확인하며 같은 작업을 자동 제출하지 않는다. 원장은 외부 서비스 호출이나 결제를 실행하지 않는다.

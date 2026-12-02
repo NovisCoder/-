@@ -8,6 +8,8 @@ on:
       - 'game/**'
       - 'tools/art_handoff.py'
       - 'tools/replay_art_handoff.py'
+      - 'tools/art_submission_ledger.py'
+      - 'tools/test_art_submission_ledger.py'
       - 'tools/run_godot_tests.sh'
       - '.github/workflows/godot-qa.yml'
   push:
@@ -364,6 +366,8 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: false
+      - name: Verify the credit approval and duplicate submission guard
+        run: python3 -B -m unittest discover -s tools -p test_art_submission_ledger.py
       - name: Assemble, resume and validate
         run: python3 -B tools/replay_art_handoff.py --godot "$(command -v godot)" --output art-handoff-results
       - uses: actions/upload-artifact@v4
