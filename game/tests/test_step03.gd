@@ -88,7 +88,12 @@ func _physics_process(_delta: float) -> bool:
 			check("새 판: GAME OVER 표시 꺼짐", not hud_go().visible)
 			key(KEY_2)
 		309:
-			check("새 판: 전환 다시 동작", gm().get_state_name() == "BABY_ACTIVE")
-			print("RESULT fails=", fails)
-			return true
+			_check_restart_transition.call_deferred()
 	return false
+
+
+func _check_restart_transition() -> void:
+	await process_frame
+	check("새 판: 전환 다시 동작", gm().get_state_name() == "BABY_ACTIVE")
+	print("RESULT fails=", fails)
+	quit(0 if fails == 0 else 1)

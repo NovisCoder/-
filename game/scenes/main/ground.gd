@@ -8,7 +8,7 @@ extends Node2D
 @export var use_draft_art := true
 
 
-const ART_DIR := "res://assets/art/first/"
+const Assets = preload("res://assets/art/game_art.gd")
 const LABEL_FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
 const ZONE_KEYS := ["playground", "mall", "amusement", "theme", "cafe"]
 const ZONE_NAMES := ["놀이터", "백화점", "놀이공원", "테마파크", "카페"]
@@ -19,14 +19,12 @@ var _props: Array[Texture2D] = []
 
 
 func _ready() -> void:
+	if not use_draft_art:
+		return
 	for key in ZONE_KEYS:
-		_zones.append(_texture(ART_DIR + key + ".jpg"))
+		_zones.append(Assets.art_texture(key, ".jpg"))
 	for i in range(4):
-		_props.append(_texture(ART_DIR + "props_%d.png" % i))
-
-
-func _texture(path: String) -> Texture2D:
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+		_props.append(Assets.art_texture("props_%d" % i))
 
 
 func zone_at(world_position: Vector2) -> int:
