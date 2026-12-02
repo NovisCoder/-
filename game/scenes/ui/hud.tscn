@@ -4,6 +4,18 @@
 [ext_resource type="Theme" path="res://assets/ui_theme.tres" id="2_theme"]
 [ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="3_bold"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_display_card"]
+bg_color = Color(0.05, 0.11, 0.1, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.37, 0.48, 0.39, 0.9)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+
 [node name="Hud" type="CanvasLayer"]
 layer = 5
 script = ExtResource("1_hud")
@@ -17,6 +29,34 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_theme")
+
+[node name="HealthBackground" type="Panel" parent="Root"]
+offset_left = 8.0
+offset_top = 12.0
+offset_right = 346.0
+offset_bottom = 130.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_display_card")
+
+[node name="TimeBackground" type="Panel" parent="Root"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -126.0
+offset_top = 10.0
+offset_right = 126.0
+offset_bottom = 84.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_display_card")
+
+[node name="RecordBackground" type="Panel" parent="Root"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -285.0
+offset_top = 12.0
+offset_right = -8.0
+offset_bottom = 83.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_display_card")
 
 [node name="XpBar" type="ProgressBar" parent="Root"]
 unique_name_in_owner = true

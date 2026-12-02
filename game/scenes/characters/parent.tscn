@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/characters/parent.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/combat/projectile.tscn" id="3_shot"]
 [ext_resource type="Resource" path="res://data/balance/parent_stats.tres" id="2_stats"]
+[ext_resource type="Script" path="res://assets/draft/field_art.gd" id="9_draft"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 18.0
@@ -22,6 +23,9 @@ projectile_color = Color(0.6, 0.85, 1, 1)
 [node name="Visual" type="Polygon2D" parent="."]
 color = Color(0.35, 0.55, 0.95, 1)
 polygon = PackedVector2Array(20, 0, 14.14, 14.14, 0, 20, -14.14, 14.14, -20, 0, -14.14, -14.14, 0, -20, 14.14, -14.14)
+[node name="DraftArt" type="Node2D" parent="Visual"]
+script = ExtResource("9_draft")
+kind = 0
 
 [node name="BodyShape" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_body")
