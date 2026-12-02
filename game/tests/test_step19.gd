@@ -32,16 +32,16 @@ func _verify() -> void:
 		await process_frame
 		var baby_choices: bool = popup.get_node("%BabySection").visible
 		_check(popup.is_open and popup.get_node("%ParentSection").visible
-			and baby_choices == (expected == 5), "Parent and baby choice cadence at Lv %d" % expected)
+			and baby_choices == (expected in [2, 4, 6]), "Parent and baby choice cadence at Lv %d" % expected)
 		_check(parent.stats.attack_damage == baseline and baby.stats.max_hp == baby_hp,
 			"Unselected cards do not change stats at Lv %d" % expected)
 		var parent_cards = popup.get_node("%ParentCards").get_children()
 		(parent_cards[0] as Button).button_pressed = true
 		if baby_choices:
 			var baby_cards = popup.get_node("%BabyCards").get_children()
-			(baby_cards[1] as Button).button_pressed = true
+			(baby_cards[1 if expected == 2 else 2] as Button).button_pressed = true
 		popup.get_node("%ConfirmButton").pressed.emit()
-		if baby_choices:
+		if expected == 2:
 			baby_hp += 14.0
 			_check(baby.stats.max_hp == baby_hp, "Selected baby guard adds 14 maximum HP")
 		_check(parent.stats.attack_damage == baseline, "Non-attack choice leaves attack unchanged")

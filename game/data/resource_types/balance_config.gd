@@ -14,7 +14,7 @@ extends Resource
 ## 부모가 성장을 고르는 레벨 간격
 @export var parent_choice_every: int = 1
 ## 아기가 성장을 고르는 레벨 간격
-@export var baby_choice_every: int = 5
+@export var baby_choice_every: int = 2
 
 @export_group("특별 능력")
 ## 부모의 사랑 "마지막 포옹": 아기에게 주는 보호막 양
