@@ -2,8 +2,7 @@ extends Node
 ## 경험치와 레벨을 관리합니다. (부모와 아기가 하나의 경험치·레벨을 함께 씁니다)
 ## - 적이 죽으면 경험치 보석을 떨어뜨림 (drop_gem)
 ## - 보석을 주우면 경험치가 쌓이고, 다 차면 레벨업
-## - 레벨업마다 활동 중인 캐릭터의 공격력·최대 HP가 조금씩 자동으로 오름
-## - 성장 선택(부모 5레벨마다, 아기 10레벨마다)은 UpgradeManager 에 넘김
+## - 레벨업 자체는 능력치를 바꾸지 않고 성장 선택만 요청함
 
 ## 경험치나 레벨이 바뀔 때 (HUD 용)
 signal xp_changed(xp: int, xp_needed: int, level: int)
@@ -58,16 +57,6 @@ func debug_level_up() -> void:
 func _on_level_up() -> void:
 	GameManager.level = level
 	print("[레벨업] Lv %d" % level)
-	_apply_auto_growth()
 	leveled_up.emit(level)
 	if upgrade_manager:
 		upgrade_manager.request_choice(level)
-
-
-## 레벨업 자동 상승: 활동 중인 캐릭터만 (부모 단계: 부모·아기 / 아기 단계: 아기만)
-func _apply_auto_growth() -> void:
-	for character in [GameManager.parent, GameManager.baby]:
-		if not is_instance_valid(character) or not character.is_active():
-			continue
-		character.multiply_stat("attack_damage", 1.0 + config.auto_attack_growth)
-		character.multiply_stat("max_hp", 1.0 + config.auto_hp_growth)

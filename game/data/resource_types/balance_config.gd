@@ -12,15 +12,9 @@ extends Resource
 
 @export_group("성장 선택")
 ## 부모가 성장을 고르는 레벨 간격
-@export var parent_choice_every: int = 5
+@export var parent_choice_every: int = 1
 ## 아기가 성장을 고르는 레벨 간격
-@export var baby_choice_every: int = 10
-
-@export_group("레벨업 자동 상승")
-## 레벨업마다 공격력이 오르는 비율 (0.02 = 2%)
-@export var auto_attack_growth: float = 0.02
-## 레벨업마다 최대 HP가 오르는 비율 (0.02 = 2%)
-@export var auto_hp_growth: float = 0.02
+@export var baby_choice_every: int = 2
 
 @export_group("특별 능력")
 ## 부모의 사랑 "마지막 포옹": 아기에게 주는 보호막 양

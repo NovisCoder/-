@@ -11,6 +11,11 @@ var saved := {}
 func _initialize() -> void:
 	SaveGuard.isolate(self, "step07")
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	# Keep this fixture's staged scenarios on their original intervals.
+	var picker = main.get_node("UpgradeManager")
+	picker.config = picker.config.duplicate()
+	picker.config.parent_choice_every = 5
+	picker.config.baby_choice_every = 10
 	main.result_delay = 9999.0
 	root.add_child(main)
 	current_scene = main
@@ -58,8 +63,8 @@ func _physics_process(_delta: float) -> bool:
 		40:
 			check("보석 5개 흡수 → Lv 2", xp().level == 2 and xp().xp == 0)
 			check("범위 밖 보석은 남아 있음", get_nodes_in_group("xp_gems").size() == 1)
-			check("자동 상승 2%: 부모 공격력 20.4, 최대 HP 102", is_equal_approx(p().stats.attack_damage, 20.4) and is_equal_approx(p().stats.max_hp, 102.0) and is_equal_approx(p().hp, 102.0))
-			check("자동 상승: 따라다니는 아기도 (공격력 10.2)", is_equal_approx(b().stats.attack_damage, 10.2))
+			check("선택 전 부모 공격력과 최대 HP 유지", p().stats.attack_damage == 20.0 and p().stats.max_hp == 100.0)
+			check("선택 전 아기 공격력 유지", b().stats.attack_damage == 10.0)
 			check("원본 데이터는 그대로 (부모 공격력 20)", (load("res://data/balance/parent_stats.tres") as CharacterStats).attack_damage == 20.0)
 			check("Lv 2~4 는 선택 창 없음", not ui().is_open)
 			level_to(4)
@@ -142,7 +147,7 @@ func _physics_process(_delta: float) -> bool:
 			level_to(target)
 		163:
 			check("부모가 쓰러진 뒤 부모 성장 레벨(Lv %d)에는 창 없음" % saved["parent_only_lv"], not ui().is_open and not paused)
-			check("아기 단계 자동 상승은 아기만 (부모 공격력 그대로)", p().stats.attack_damage == saved["p_atk"] and b().stats.attack_damage > saved["b_atk"])
+			check("아기 단계에서도 선택 전 공격력 유지", p().stats.attack_damage == saved["p_atk"] and b().stats.attack_damage == saved["b_atk"])
 			var target: int = xp().level + 1
 			while target % 10 != 0: target += 1
 			level_to(target)

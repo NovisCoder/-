@@ -26,6 +26,11 @@ func _initialize() -> void:
 	SaveGuard.isolate(self, "step18")
 	seed(17)
 	var main := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	# Keep this fixture's staged scenarios on their original intervals.
+	var picker = main.get_node("UpgradeManager")
+	picker.config = picker.config.duplicate()
+	picker.config.parent_choice_every = 5
+	picker.config.baby_choice_every = 10
 	main.result_delay = 9999.0
 	root.add_child(main)
 	current_scene = main
@@ -260,6 +265,10 @@ func _physics_process(delta: float) -> bool:
 			if wait == 0:
 				check("새 판: 부모 조작, 종료 원인 비움", gm().controlled == p() and gm().end_reason == "" and gm().get_state_name() == "PARENT_ACTIVE")
 				current_scene.get_node("EnemySpawner").enabled = false
+				var picker = current_scene.get_node("UpgradeManager")
+				picker.config = picker.config.duplicate()
+				picker.config.parent_choice_every = 5
+				picker.config.baby_choice_every = 10
 				for i in 4: xp().debug_level_up()
 				phase = "ui2"
 		"ui2":

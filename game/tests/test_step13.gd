@@ -22,6 +22,11 @@ func new_run() -> void:
 	if main:
 		main.queue_free()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	# Keep this fixture's staged scenarios on their original intervals.
+	var picker = main.get_node("UpgradeManager")
+	picker.config = picker.config.duplicate()
+	picker.config.parent_choice_every = 5
+	picker.config.baby_choice_every = 10
 	main.result_delay = 9999.0
 	root.add_child.call_deferred(main)
 	set_deferred("current_scene", main)
