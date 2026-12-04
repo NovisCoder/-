@@ -58,6 +58,9 @@ func _physics_process(_delta: float) -> bool:
 			check("버튼 그룹: 엄마 누르면 아빠 꺼짐", not current_scene.get_node("%ParentCard0").button_pressed)
 			current_scene.get_node("%BeginButton").pressed.emit()
 		10:
+			var opening := current_scene.get_node("OpeningStory")
+			opening._show_prompt()
+			opening._finish()
 			check("시작 → 메인 게임", scene_name() == "Main")
 			check("선택 저장: 엄마·딸", gm().parent_type == 1 and gm().baby_gender == 1)
 			check("엄마 색 적용", current_scene.get_node("World/Parent/Visual").color.is_equal_approx(Color(0.85, 0.45, 0.75)))
