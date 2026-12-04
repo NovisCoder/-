@@ -27,6 +27,9 @@ func _ready() -> void:
 	GameManager.state_changed.connect(_on_state_changed)
 	# 부모를 조작, 아기는 동행으로 시작 (start_run 이 조작·동행 모드를 정함)
 	GameManager.start_run(parent, baby)
+	var rescue := preload("res://scenes/systems/frodo_rescue.gd").new()
+	rescue.name = "FrodoRescue"
+	add_child(rescue)
 
 
 func _on_state_changed(new_state: GameManager.State) -> void:

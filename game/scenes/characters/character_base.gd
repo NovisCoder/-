@@ -35,6 +35,7 @@ var _leader_dir: Vector2 = Vector2.ZERO
 signal hp_changed(current_hp: float, max_hp: float)
 ## 실제로 피해를 받았을 때 알립니다. (특별 능력 "호통" 등이 이 신호를 듣습니다)
 signal damaged(amount: float)
+signal attacked(direction: Vector2)
 
 ## 이 캐릭터의 기본 수치 (.tres 파일). 씬에서 연결되어 있습니다.
 @export var base_stats: CharacterStats
@@ -165,6 +166,7 @@ func find_nearest_enemy(max_distance: float) -> Node2D:
 ##  Lv2 피해 +15%  Lv3 +1발  Lv4 피해 +30%  Lv5 +1발, 적 1마리 관통
 ## 연출은 캐릭터 레벨 대신 선택으로 높인 기본 공격 레벨을 따릅니다.
 func _fire_at(enemy: Node2D) -> void:
+	attacked.emit(global_position.direction_to(enemy.global_position))
 	if projectile_scene == null:
 		push_error("%s: projectile_scene 이 연결되지 않았습니다." % name)
 		return

@@ -38,7 +38,7 @@ func _verify() -> void:
 		ok = _check(Art.art_texture(key) != null, key) and ok
 	for index in range(5):
 		var ground = arena.get_node("Ground")
-		var location := Vector2.from_angle(index * TAU / 5.0) * 1200.0
+		var location := ground.ZONE_CENTERS[index] as Vector2
 		var texture: Texture2D = ground._zones[index]
 		ok = _check(ground.zone_at(location) == index and texture != null
 			and texture.get_size() == Vector2(3840, 2160), "Arena zone %d uses 4K art" % index) and ok

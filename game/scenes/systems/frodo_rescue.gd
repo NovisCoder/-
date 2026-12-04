@@ -1,0 +1,311 @@
+extends Node2D
+## One rescue per run. Frodo is a visual ally with no hurtbox.
+
+const Art = preload("res://assets/art/game_art.gd")
+const BOSS := preload("res://data/enemies/hfmd_boss.tres")
+const RESCUE_LEVEL := 6
+const FETCH_COOLDOWN := 20.0
+const GIFTS := ["별 리본", "포근한 코트", "작은 운동화", "달 모양 장난감"]
+enum Stage { WAITING, TRAPPED, ALLY }
+enum Skill { NONE, BARK, BITE }
+
+var stage := Stage.WAITING
+var skill := Skill.NONE
+var level := 1
+var xp := 0.0
+var fetch_enabled := false
+var fetch_remaining := 0.0
+var away_remaining := 0.0
+var rescue_point := Vector2.ZERO
+var boss: Enemy
+var dog := Sprite2D.new()
+var _clock := 0.0
+var _fetch_direction := Vector2.RIGHT
+var _action_timer := 0.0
+var _ring := 0.0
+var _message := ""
+var _message_timer := 0.0
+var _interface: Control
+var _status: Label
+var _buttons: Array[Button] = []
+var _gifts: Array[String] = []
+var _whistle := AudioStreamPlayer.new()
+
+@onready var _main := get_parent()
+@onready var _spawner = _main.get_node("EnemySpawner")
+
+
+func _ready() -> void:
+	dog.z_index = 3
+	dog.visible = false
+	add_child(dog)
+	_whistle.stream = _make_bark()
+	add_child(_whistle)
+	_main.get_node("ExperienceSystem").leveled_up.connect(_on_level)
+	_main.get_node("ExperienceSystem").xp_collected.connect(_on_xp)
+	_build_ui()
+
+
+func _on_level(value: int) -> void:
+	if value >= RESCUE_LEVEL and stage == Stage.WAITING:
+		stage = Stage.TRAPPED
+		var target := GameManager.current_target
+		var center: Vector2 = target.global_position if is_instance_valid(target) else Vector2.ZERO
+		rescue_point = Vector2(clampf(center.x + (660.0 if center.x < 0.0 else -660.0), -1600.0, 1600.0),
+			clampf(center.y + (390.0 if center.y < 0.0 else -390.0), -1600.0, 1600.0))
+		dog.position = rescue_point
+		_set_dog("frodo_waiting")
+		dog.visible = true
+		_whistle.play()
+		_notice("어디선가 강아지가 짖어요! 표시를 따라 프로도를 구하러 가요.", 5.0)
+
+
+func _physics_process(delta: float) -> void:
+	if GameManager.state == GameManager.State.GAME_OVER:
+		_interface.hide()
+		return
+	_clock += delta
+	_message_timer = maxf(0.0, _message_timer - delta)
+	_ring = maxf(0.0, _ring - delta)
+	var target := GameManager.current_target
+	if not is_instance_valid(target):
+		return
+	if stage == Stage.TRAPPED:
+		if not is_instance_valid(boss) and target.global_position.distance_to(rescue_point) < 270.0:
+			boss = _spawner.spawn_at(rescue_point + Vector2(0, -95), BOSS)
+			if boss:
+				boss.died.connect(_rescue)
+				for i in range(3):
+					var guard_offset := Vector2.from_angle(TAU * i / 3.0) * 82.0
+					_spawner.spawn_at(rescue_point + guard_offset)
+				_notice("수족구 바이러스 보스가 나타났어요! 프로도를 구해 주세요.", 4.0)
+	elif stage == Stage.ALLY:
+		_follow(target, delta)
+	_update_ui(target)
+	if stage != Stage.WAITING:
+		queue_redraw()
+
+
+func _rescue(_enemy: Enemy) -> void:
+	stage = Stage.ALLY
+	_set_dog("frodo")
+	_notice("프로도가 가족과 함께해요!", 4.0)
+
+
+func _follow(target: Node2D, delta: float) -> void:
+	_gain_xp(delta * 0.22)
+	fetch_remaining = maxf(0.0, fetch_remaining - delta)
+	_action_timer = maxf(0.0, _action_timer - delta)
+	if away_remaining > 0.0:
+		away_remaining = maxf(0.0, away_remaining - delta)
+		if away_remaining > 3.1:
+			dog.position += _fetch_direction * delta * 820.0
+			dog.flip_h = _fetch_direction.x < 0.0
+		elif away_remaining > 0.9:
+			dog.hide()
+		else:
+			dog.show()
+			dog.position = (target.global_position + Vector2(50, 25)) + _fetch_direction * away_remaining * 820.0
+			dog.flip_h = _fetch_direction.x > 0.0
+		if away_remaining == 0.0:
+			dog.position = target.global_position + Vector2(50, 25)
+			dog.show()
+			_deliver_gift()
+		return
+	if fetch_enabled and fetch_remaining <= 0.0:
+		fetch_remaining = FETCH_COOLDOWN
+		away_remaining = 4.0
+		_fetch_direction = Vector2.from_angle(_clock)
+		_notice("프로도가 선물을 찾으러 갔어요.", 3.0)
+		return
+	var radius := 53.0 if skill == Skill.BARK else 105.0
+	var destination := target.global_position + Vector2.from_angle(_clock * 2.1) * radius
+	var victim: Enemy = null
+	if skill == Skill.BITE:
+		victim = _nearest(target.global_position, 190.0)
+		if victim:
+			destination = victim.global_position
+	var previous := dog.position
+	dog.position = previous.move_toward(destination, 255.0 * delta)
+	if absf(dog.position.x - previous.x) > 0.5:
+		dog.flip_h = dog.position.x < previous.x
+	dog.rotation = sin(_clock * 21.0) * 0.095
+	if _action_timer > 0.0:
+		return
+	if skill == Skill.BARK:
+		var hit := false
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if enemy.global_position.distance_to(dog.position) <= 92.0:
+				enemy.apply_knockback(dog.position.direction_to(enemy.global_position) * 120.0)
+				hit = true
+		if hit:
+			_ring = 0.28
+			_whistle.play()
+			_action_timer = 1.45
+	elif victim and dog.position.distance_to(victim.global_position) <= 34.0:
+		var baby := GameManager.baby as CharacterBase
+		if is_instance_valid(baby):
+			victim.take_damage(baby.stats.attack_damage)
+			_ring = 0.18
+			_action_timer = 1.25
+
+
+func _nearest(point: Vector2, radius: float) -> Enemy:
+	var closest: Enemy
+	var best := radius * radius
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if not enemy or enemy.is_dying():
+			continue
+		var distance := point.distance_squared_to(enemy.global_position)
+		if distance < best:
+			best = distance
+			closest = enemy
+	return closest
+
+
+func _on_xp(amount: int) -> void:
+	if stage == Stage.ALLY:
+		_gain_xp(float(amount) * 0.42)
+
+
+func _gain_xp(amount: float) -> void:
+	xp += amount
+	while xp >= 1.5 + level * 0.32:
+		xp -= 1.5 + level * 0.32
+		level += 1
+		if level in [3, 10, 15]:
+			_notice("프로도 Lv.%d · 새 기술을 배웠어요!" % level, 3.0)
+
+
+func _deliver_gift() -> void:
+	var roll := randf()
+	var gift := ""
+	var baby := GameManager.baby as CharacterBase
+	if roll < 0.25 and is_instance_valid(baby):
+		baby.multiply_stat("damage_taken_multiplier", 0.95)
+		gift = "달빛 목걸이 · 받는 피해 5% 감소"
+	elif roll < 0.5 and is_instance_valid(baby):
+		baby.add_stat("attack_damage", 2.0)
+		gift = "별빛 장갑 · 아기 공격력 +2"
+	else:
+		gift = GIFTS[randi_range(0, GIFTS.size() - 1)]
+	_gifts.append(gift)
+	_notice("프로도의 선물 · " + gift, 4.0)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key or not key.pressed or key.echo or stage != Stage.ALLY:
+		return
+	match key.physical_keycode:
+		KEY_J: _toggle(0)
+		KEY_K: _toggle(1)
+		KEY_L: _toggle(2)
+		_: return
+	get_viewport().set_input_as_handled()
+
+
+func _toggle(index: int) -> void:
+	if stage != Stage.ALLY or level < [3, 10, 15][index]:
+		return
+	if index == 2:
+		fetch_enabled = not fetch_enabled
+	else:
+		var next := (index + 1) as Skill
+		skill = Skill.NONE if skill == next else next
+
+
+func _set_dog(key: String) -> void:
+	dog.texture = Art.art_texture(key)
+	if dog.texture:
+		dog.scale = Vector2.ONE * (67.0 / maxf(dog.texture.get_width(), dog.texture.get_height()))
+
+
+func _notice(message: String, duration: float) -> void:
+	_message = message
+	_message_timer = duration
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	_interface = CenterContainer.new()
+	_interface.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_interface.offset_top = -105
+	_interface.offset_bottom = -13
+	_interface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_interface.theme = preload("res://assets/ui_theme.tres")
+	layer.add_child(_interface)
+	var column := VBoxContainer.new()
+	_interface.add_child(column)
+	_status = Label.new()
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_color_override("font_color", Color("#fff4df"))
+	_status.add_theme_color_override("font_outline_color", Color("#472c28"))
+	_status.add_theme_constant_override("outline_size", 8)
+	column.add_child(_status)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(row)
+	for i in range(3):
+		var button := Button.new()
+		button.icon = Art.art_texture("frodo_ui_%d" % i)
+		button.add_theme_constant_override("icon_max_width", 26)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_toggle.bind(i))
+		row.add_child(button)
+		_buttons.append(button)
+	_interface.hide()
+
+
+func _update_ui(target: Node2D) -> void:
+	_interface.visible = stage != Stage.WAITING
+	var basic := "프로도까지 %d m" % roundi(target.global_position.distance_to(rescue_point) / 10.0)
+	if stage == Stage.ALLY:
+		basic = "프로도 Lv.%d · 선물 %d개" % [level, _gifts.size()]
+	elif is_instance_valid(boss) and not boss.is_dying():
+		basic = "수족구 바이러스 · HP %d / %d" % [ceili(boss.hp), ceili(boss.data.max_hp * boss.hp_multiplier)]
+	_status.text = _message if _message_timer > 0.0 else basic
+	for i in _buttons.size():
+		var button := _buttons[i]
+		button.visible = stage == Stage.ALLY and level >= [3, 10, 15][i]
+		var active := fetch_enabled if i == 2 else int(skill) == i + 1
+		button.modulate = Color(1.0, 1.0, 0.73) if active else Color(1.0, 1.0, 1.0, 0.52)
+		button.text = ["J  짖어! 프로도", "K  물어! 프로도", "L  가져와! 프로도"][i]
+		if i == 2 and fetch_remaining > 0.0:
+			button.text += "  %d초" % ceili(fetch_remaining)
+
+
+func _draw() -> void:
+	if stage == Stage.TRAPPED:
+		var target := GameManager.current_target
+		if is_instance_valid(target):
+			var aim := target.global_position.direction_to(rescue_point)
+			var point := target.global_position + aim * minf(133.0, target.global_position.distance_to(rescue_point))
+			draw_colored_polygon(PackedVector2Array([point + aim * 14, point + aim.rotated(2.45) * 12,
+				point + aim.rotated(-2.45) * 12]), Color("#f6ab51"))
+		draw_arc(rescue_point, 57.0, 0.0, TAU, 32, Color("#f6ca78"), 3.0, true)
+		for i in range(12):
+			var petal := Vector2.from_angle(TAU * i / 12.0)
+			draw_line(rescue_point + petal * 49, rescue_point + petal * 65, Color("#ad6253"), 4.0, true)
+	elif _ring > 0.0:
+		draw_arc(dog.position, 30.0 + (0.28 - _ring) * 180.0, 0.0, TAU, 24,
+			Color(1.0, 0.73, 0.38, _ring * 2.4), 3.0, true)
+
+
+func _make_bark() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 16000
+	var data := PackedByteArray()
+	data.resize(3200 * 2)
+	for i in range(3200):
+		var t := float(i) / 16000.0
+		var envelope := minf(t * 100.0, 1.0) * exp(-t * 24.0)
+		var sample := (sin(TAU * (340.0 * t - 560.0 * t * t))
+			+ sin(TAU * (610.0 * t - 780.0 * t * t)) * 0.46) * envelope
+		data.encode_s16(i * 2, int(sample * 5600.0))
+	clip.data = data
+	return clip
