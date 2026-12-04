@@ -32,6 +32,12 @@ func _ready() -> void:
 	rescue.name = "FrodoRescue"
 	rescue.intro_enabled = frodo_intro_enabled
 	add_child(rescue)
+	if GameManager.play_opening_next_run:
+		GameManager.play_opening_next_run = false
+		var opening := preload("res://scenes/ui/opening_story.gd").new()
+		opening.name = "OpeningStory"
+		add_child(opening)
+		opening.begin(self)
 
 
 func _on_state_changed(new_state: GameManager.State) -> void:

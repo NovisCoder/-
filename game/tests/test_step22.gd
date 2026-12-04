@@ -69,6 +69,12 @@ func _run() -> void:
 	rescue._physics_process(0.0)
 	_check(rescue._boss_panel.visible and rescue._warning.visible and absf(rescue._boss_bar.value - rescue.boss.hp) < 1.0,
 		"Fight shows central warning and live boss health")
+	await process_frame
+	var hud := scene.get_node("Hud/Root")
+	var boss_rect: Rect2 = rescue._boss_panel.get_global_rect()
+	for name in ["HealthBackground", "RecordBackground", "TimeBackground", "XpBar"]:
+		var widget := hud.get_node(name) as Control
+		_check(not boss_rect.intersects(widget.get_global_rect()), "Boss HUD stays clear of " + name)
 	rescue.boss.take_damage(10000.0)
 	await process_frame
 	rescue._physics_process(0.0)
