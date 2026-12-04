@@ -17,7 +17,6 @@ const SHADOW := Color(0.03, 0.09, 0.09, 0.48)
 
 var last_color := Color.TRANSPARENT
 var last_active := false
-var _stride := 0.0
 var _movement := 0.0
 var _facing := 1.0
 var _direction := Vector2.DOWN
@@ -62,8 +61,6 @@ func _process(delta: float) -> void:
 			_direction = velocity.normalized()
 			if absf(velocity.x) > 10.0:
 				_facing = signf(velocity.x)
-		if _hurt < 0.12:
-			_stride += delta * lerpf(10.0, 25.0, _movement)
 		if was_moving or _movement > 0.0:
 			queue_redraw()
 	if reacting:
@@ -90,22 +87,10 @@ func _draw_sprite(key: String, size: float) -> bool:
 		draw_arc(Vector2.ZERO, size * (0.37 + (1.0 - impact) * 0.21), 0, TAU, 20,
 			Color(1.0, 0.84, 0.56, impact * 0.9), 2.4, true)
 	if kind in [Kind.PARENT, Kind.BABY]:
-		var bob := absf(sin(_stride)) * _movement * 3.4
 		var recoil := -_direction * (_attack * 26.0)
-		draw_set_transform(shudder + recoil + Vector2(0.0, -bob),
-			_direction.x * (_movement * 0.09 + _attack * 0.55), Vector2(_facing, 1.0))
-		var base := drawn * -0.5
-		var torso := 0.68
-		draw_texture_rect_region(texture, Rect2(base, Vector2(drawn.x, drawn.y * torso)),
-			Rect2(Vector2.ZERO, Vector2(source.x, source.y * torso)), tint)
-		for leg in range(2):
-			var side := float(leg) * 0.5
-			var step := sin(_stride + PI * leg) * _movement
-			var foot := base + Vector2(drawn.x * side, drawn.y * torso)
-			draw_texture_rect_region(texture, Rect2(foot + Vector2(step * 1.4, step * 3.0),
-				Vector2(drawn.x * 0.5, drawn.y * (1.0 - torso))),
-				Rect2(Vector2(source.x * side, source.y * torso),
-				Vector2(source.x * 0.5, source.y * (1.0 - torso))), tint)
+		draw_set_transform(shudder + recoil,
+			_direction.x * (_movement * 0.10 + _attack * 0.55), Vector2(_facing, 1.0))
+		draw_texture_rect(texture, Rect2(drawn * -0.5, drawn), false, tint)
 		if _hurt > 0.0 or _attack > 0.0:
 			var face := Vector2(0.0, -drawn.y * 0.31)
 			var eye := drawn.x * 0.07

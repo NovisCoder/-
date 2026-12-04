@@ -16,10 +16,49 @@ func _run() -> void:
 	current_scene = scene
 	var rescue = scene.get_node("FrodoRescue")
 	var gm = root.get_node("GameManager")
-	rescue._on_level(5)
-	_check(rescue.stage == rescue.Stage.WAITING, "No rescue before Lv 6")
-	rescue._on_level(6)
-	_check(rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Rescue starts with Frodo art")
+	var xp = scene.get_node("ExperienceSystem")
+	var popup = scene.get_node("LevelUpUI")
+	for expected in range(2, 7):
+		xp.add_xp(xp.xp_needed())
+		await process_frame
+		await process_frame
+		_check(popup.is_open and not is_instance_valid(rescue.intro), "Growth card owns pause, Lv %d" % expected)
+		(popup.get_node("%ParentCards").get_child(0) as Button).button_pressed = true
+		if popup.get_node("%BabySection").visible:
+			(popup.get_node("%BabyCards").get_child(0) as Button).button_pressed = true
+		popup.get_node("%ConfirmButton").pressed.emit()
+		await process_frame
+		if expected < 6:
+			_check(not is_instance_valid(rescue.intro), "No story before Lv 6")
+	for retry in range(12):
+		if is_instance_valid(rescue.intro):
+			break
+		await process_frame
+	_check(is_instance_valid(rescue.intro) and paused and rescue.stage == rescue.Stage.WAITING, "Story opens after Lv 6 card confirmation")
+	if not is_instance_valid(rescue.intro):
+		quit(1)
+		return
+	await process_frame
+	_check(rescue.intro._parent_picture.size.x > 200 and rescue.intro._baby_picture.size.x > 200
+		and rescue.intro._caption.size.x > 400, "Story portraits and dialogue have visible layout")
+	_check(not gm.parent.can_process() and not scene.get_node("EnemySpawner").can_process(),
+		"Dialogue disables player and enemy simulation")
+	paused = false
+	await process_frame
+	await process_frame
+	_check(paused and not gm.parent.can_process(), "Dialogue retains pause if another callback clears it")
+	for i in range(6):
+		var key := InputEventKey.new()
+		key.keycode = KEY_ENTER if i % 2 == 0 else KEY_SPACE
+		key.pressed = true
+		Input.parse_input_event(key)
+		key = key.duplicate() as InputEventKey
+		key.pressed = false
+		Input.parse_input_event(key)
+		await process_frame
+		if i < 5:
+			_check(paused and rescue.intro._index == i + 1, "One key press advances exactly one line")
+	_check(not paused and gm.parent.can_process() and rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Story resumes play and enables rescue beacon")
 	gm.parent.global_position = rescue.rescue_point
 	rescue._physics_process(0.0)
 	_check(is_instance_valid(rescue.boss) and rescue.boss.data.max_hp >= 200.0, "Boss spawns at rescue site")

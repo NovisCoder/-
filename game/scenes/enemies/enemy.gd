@@ -54,7 +54,7 @@ func _physics_process(delta: float) -> void:
 	var move := Vector2.ZERO
 	if target:
 		var to_target := target.global_position - global_position
-		var speed := data.move_speed * speed_multiplier * GameManager.pace
+		var speed := data.move_speed * speed_multiplier * GameManager.enemy_pace
 		if data.attack_type == EnemyData.AttackType.RANGED:
 			move = _ranged_move(to_target, speed)
 			_ranged_fire(target, delta)

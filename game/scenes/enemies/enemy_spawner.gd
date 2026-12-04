@@ -86,6 +86,7 @@ func _update_pace() -> void:
 	if spawn_table == null:
 		return
 	GameManager.pace = current_pace()
+	GameManager.enemy_pace = minf(1.06, spawn_table.pace_start + 0.052 * get_minutes())
 	GameManager.min_player_speed = fastest_enemy_speed() * GameManager.pace * spawn_table.player_min_margin
 
 

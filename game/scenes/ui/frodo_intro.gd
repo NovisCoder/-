@@ -1,0 +1,184 @@
+extends CanvasLayer
+## Pause-owned, six-beat story panel. Reuses the player's selected portraits.
+
+signal finished
+
+const Assets = preload("res://scenes/ui/lobby_assets.gd")
+const PANEL_FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
+const BACKDROP := "res://assets/art/first/frodo_story.jpg"
+
+var _beats: Array[Dictionary]
+var _index := 0
+var _open := false
+var _gameplay: Node
+var _previous_mode: Node.ProcessMode
+var _speaker: Label
+var _caption: RichTextLabel
+var _next: Button
+var _parent_picture: TextureRect
+var _baby_picture: TextureRect
+var _bark := AudioStreamPlayer.new()
+var _coo := AudioStreamPlayer.new()
+
+
+func begin(bark_clip: AudioStream, gameplay: Node) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 12
+	_bark.stream = bark_clip
+	add_child(_bark)
+	_coo.stream = _make_coo()
+	_coo.volume_db = -12.0
+	add_child(_coo)
+	var parent_word := "아빠" if GameManager.parent_type == GameManager.ParentType.DAD else "엄마"
+	_beats = [
+		{"speaker": "어딘가에서", "text": "…멍!  멍!", "voice": 0, "sound": true},
+		{"speaker": "아기", "text": "으… 아부?  [color=#9b5449]아기가 고개를 갸웃하고 이쪽저쪽을 살펴봐요.[/color]", "voice": 2},
+		{"speaker": parent_word, "text": "왜 그래, 아가야? 어디서 무슨 소리가 들려?", "voice": 1},
+		{"speaker": "어딘가에서", "text": "멍!  멍멍…  [color=#9b5449]이번에는 부모에게도 작은 짖음이 들려요.[/color]", "voice": 0, "sound": true},
+		{"speaker": parent_word, "text": "강아지가 도움이 필요한가 봐. 아가야, 같이 가서 구해 줄까?", "voice": 1},
+		{"speaker": "아기", "text": "아우! 아아!  [color=#9b5449]아기가 활짝 웃으며 짖는 소리가 들린 쪽을 가리켜요.[/color]", "voice": 2},
+	]
+	_build()
+	_gameplay = gameplay
+	_previous_mode = gameplay.process_mode
+	_gameplay.process_mode = Node.PROCESS_MODE_DISABLED
+	_open = true
+	get_tree().paused = true
+	_show_beat()
+
+
+func _build() -> void:
+	var canvas := Control.new()
+	add_child(canvas)
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	canvas.theme = preload("res://assets/ui_theme.tres")
+	var sky := ColorRect.new()
+	sky.color = Color("#594047")
+	canvas.add_child(sky)
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var art := TextureRect.new()
+	art.texture = Assets.texture(BACKDROP)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	canvas.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var parent_role := "dad" if GameManager.parent_type == GameManager.ParentType.DAD else "mom"
+	var baby_role := "son" if GameManager.baby_gender == GameManager.BabyGender.SON else "daughter"
+	_parent_picture = _portrait(canvas, Assets.appearance_key(parent_role, GameManager.parent_variant), 0.07, 0.48)
+	_baby_picture = _portrait(canvas, Assets.appearance_key(baby_role, GameManager.baby_variant), 0.54, 0.93)
+
+	var panel := PanelContainer.new()
+	var parchment := StyleBoxFlat.new()
+	parchment.bg_color = Color("#fff0d9")
+	parchment.border_color = Color("#a9604b")
+	parchment.set_border_width_all(3)
+	parchment.set_corner_radius_all(18)
+	parchment.content_margin_left = 25
+	parchment.content_margin_right = 25
+	parchment.content_margin_top = 17
+	parchment.content_margin_bottom = 13
+	panel.add_theme_stylebox_override("panel", parchment)
+	canvas.add_child(panel)
+	panel.set_anchor(SIDE_LEFT, 0.085, true)
+	panel.set_anchor(SIDE_RIGHT, 0.915, true)
+	panel.set_anchor(SIDE_TOP, 0.73, true)
+	panel.set_anchor(SIDE_BOTTOM, 0.965, true)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 9)
+	panel.add_child(column)
+	_speaker = Label.new()
+	_speaker.add_theme_font_override("font", PANEL_FONT)
+	_speaker.add_theme_color_override("font_color", Color("#8e4536"))
+	_speaker.add_theme_font_size_override("font_size", 24)
+	column.add_child(_speaker)
+	_caption = RichTextLabel.new()
+	_caption.bbcode_enabled = true
+	_caption.fit_content = true
+	_caption.scroll_active = false
+	_caption.add_theme_color_override("default_color", Color("#473035"))
+	_caption.add_theme_font_size_override("normal_font_size", 23)
+	column.add_child(_caption)
+	_next = Button.new()
+	_next.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_next.pressed.connect(_advance)
+	column.add_child(_next)
+	_next.grab_focus()
+
+
+func _portrait(canvas: Control, key: String, left: float, right: float) -> TextureRect:
+	var portrait := TextureRect.new()
+	portrait.texture = Assets.texture(Assets.portrait_path(key))
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(portrait)
+	portrait.set_anchor(SIDE_LEFT, left, true)
+	portrait.set_anchor(SIDE_RIGHT, right, true)
+	portrait.set_anchor(SIDE_TOP, 0.09, true)
+	portrait.set_anchor(SIDE_BOTTOM, 0.80, true)
+	return portrait
+
+
+func _show_beat() -> void:
+	var beat := _beats[_index]
+	_speaker.text = beat["speaker"]
+	_caption.text = beat["text"]
+	var voice: int = beat["voice"]
+	_parent_picture.modulate = Color.WHITE if voice == 1 else Color(0.78, 0.71, 0.73, 1.0)
+	_baby_picture.modulate = Color.WHITE if voice == 2 else Color(0.78, 0.71, 0.73, 1.0)
+	_baby_picture.offset_top = -10.0 if voice == 2 else 0.0
+	if beat.get("sound", false):
+		_bark.play()
+	elif voice == 2:
+		_coo.pitch_scale = 1.2 if _index == _beats.size() - 1 else 0.92
+		_coo.play()
+	_next.text = ("찾으러 가기" if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
+
+
+func _process(_delta: float) -> void:
+	if _open and not get_tree().paused:
+		get_tree().paused = true
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not _open or not key:
+		return
+	get_viewport().set_input_as_handled()
+	if key.pressed and not key.echo and (
+		key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+		or key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+	):
+		_advance()
+
+
+func _advance() -> void:
+	if not _open:
+		return
+	_index += 1
+	if _index < _beats.size():
+		_show_beat()
+		return
+	_open = false
+	_next.disabled = true
+	if is_instance_valid(_gameplay):
+		_gameplay.process_mode = _previous_mode
+	get_tree().paused = false
+	finished.emit()
+	queue_free()
+
+func _make_coo() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 16000
+	var data := PackedByteArray()
+	data.resize(7600 * 2)
+	for i in range(7600):
+		var t := float(i) / 16000.0
+		var syllable := fmod(t, 0.24)
+		var envelope := pow(sin(PI * clampf(syllable / 0.24, 0.0, 1.0)), 2.0)
+		var phase := TAU * (325.0 * t + 38.0 * t * t)
+		var sample := (sin(phase) * 0.72 + sin(phase * 2.0) * 0.18 + sin(phase * 3.0) * 0.10)
+		data.encode_s16(i * 2, int(sample * envelope * 10600.0))
+	clip.data = data
+	return clip

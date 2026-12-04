@@ -10,6 +10,9 @@ enum Stage { WAITING, TRAPPED, ALLY }
 enum Skill { NONE, BARK, BITE }
 
 var stage := Stage.WAITING
+var intro_enabled := true
+var intro_pending := false
+var intro: CanvasLayer
 var skill := Skill.NONE
 var level := 1
 var xp := 0.0
@@ -47,23 +50,40 @@ func _ready() -> void:
 
 
 func _on_level(value: int) -> void:
-	if value >= RESCUE_LEVEL and stage == Stage.WAITING:
-		stage = Stage.TRAPPED
-		var target := GameManager.current_target
-		var center: Vector2 = target.global_position if is_instance_valid(target) else Vector2.ZERO
-		rescue_point = Vector2(clampf(center.x + (660.0 if center.x < 0.0 else -660.0), -1600.0, 1600.0),
-			clampf(center.y + (390.0 if center.y < 0.0 else -390.0), -1600.0, 1600.0))
-		dog.position = rescue_point
-		_set_dog("frodo_waiting")
-		dog.visible = true
-		_whistle.play()
-		_notice("어디선가 강아지가 짖어요! 표시를 따라 프로도를 구하러 가요.", 5.0)
+	if intro_enabled and value >= RESCUE_LEVEL and stage == Stage.WAITING and not is_instance_valid(intro):
+		intro_pending = true
+
+
+func _start_intro() -> void:
+	intro_pending = false
+	intro = preload("res://scenes/ui/frodo_intro.gd").new()
+	intro.finished.connect(_start_rescue, CONNECT_ONE_SHOT)
+	add_child(intro)
+	intro.begin(_whistle.stream, _main)
+
+
+func _start_rescue() -> void:
+	stage = Stage.TRAPPED
+	var target := GameManager.current_target
+	var center: Vector2 = target.global_position if is_instance_valid(target) else Vector2.ZERO
+	rescue_point = Vector2(clampf(center.x + (660.0 if center.x < 0.0 else -660.0), -1600.0, 1600.0),
+		clampf(center.y + (390.0 if center.y < 0.0 else -390.0), -1600.0, 1600.0))
+	dog.position = rescue_point
+	_set_dog("frodo_waiting")
+	dog.visible = true
+	_whistle.play()
+	_notice("어디선가 강아지가 짖어요! 표시를 따라 프로도를 구하러 가요.", 5.0)
 
 
 func _physics_process(delta: float) -> void:
 	if GameManager.state == GameManager.State.GAME_OVER:
 		_interface.hide()
 		return
+	if stage == Stage.WAITING and not is_instance_valid(intro):
+		_on_level(GameManager.level)
+		if intro_pending and not GameManager.is_transitioning:
+			_start_intro()
+			return
 	_clock += delta
 	_message_timer = maxf(0.0, _message_timer - delta)
 	_ring = maxf(0.0, _ring - delta)
@@ -283,9 +303,14 @@ func _draw() -> void:
 		var target := GameManager.current_target
 		if is_instance_valid(target):
 			var aim := target.global_position.direction_to(rescue_point)
-			var point := target.global_position + aim * minf(133.0, target.global_position.distance_to(rescue_point))
-			draw_colored_polygon(PackedVector2Array([point + aim * 14, point + aim.rotated(2.45) * 12,
-				point + aim.rotated(-2.45) * 12]), Color("#f6ab51"))
+			var point := target.global_position + aim * minf(145.0, target.global_position.distance_to(rescue_point))
+			var pulse := 0.5 + sin(_clock * 8.0) * 0.5
+			for i in range(1, 5):
+				var dot := target.global_position + aim * minf(25.0 + i * 23.0, target.global_position.distance_to(rescue_point))
+				draw_circle(dot, 4.0 + pulse * 3.0, Color(1, 0.83, 0.38, 0.9))
+			draw_circle(point, 27.0 + pulse * 5.0, Color(0.38, 0.18, 0.16, 0.78))
+			draw_colored_polygon(PackedVector2Array([point + aim * 23, point + aim.rotated(2.45) * 18,
+				point + aim.rotated(-2.45) * 18]), Color("#ffe27a"))
 		draw_arc(rescue_point, 57.0, 0.0, TAU, 32, Color("#f6ca78"), 3.0, true)
 		for i in range(12):
 			var petal := Vector2.from_angle(TAU * i / 12.0)

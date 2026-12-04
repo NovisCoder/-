@@ -220,6 +220,10 @@ func _check_grace_end(gm) -> void:
 ## 배율이 프레임 도중 바뀐 프레임(전환 연출 시작·끝)은 나눗셈이 맞지 않으므로 제외하고 따로 셈.
 ## 시작 직후 첫 프레임은 엔진 초기화 프레임이라 제외. 반드시 false 를 돌려줘야 함 (true = 종료)
 func _process(delta: float) -> bool:
+	if is_instance_valid(main) and main.is_node_ready():
+		var rescue = main.get_node_or_null("FrodoRescue")
+		if rescue and is_instance_valid(rescue.intro) and paused and not rescue.intro.is_queued_for_deletion():
+			rescue.intro._advance()
 	_pd_seen += 1
 	var ts := Engine.time_scale
 	if _pd_seen <= 1 or ts <= 0.0 or not is_equal_approx(ts, _scale_at_frame_start):
