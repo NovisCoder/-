@@ -41,9 +41,24 @@ func _run() -> void:
 	await process_frame
 	_check(rescue.intro._parent_picture.size.x > 200 and rescue.intro._baby_picture.size.x > 200
 		and rescue.intro._caption.size.x > 400, "Story portraits and dialogue have visible layout")
+	_check(not gm.parent.can_process() and not scene.get_node("EnemySpawner").can_process(),
+		"Dialogue disables player and enemy simulation")
+	paused = false
+	await process_frame
+	await process_frame
+	_check(paused and not gm.parent.can_process(), "Dialogue retains pause if another callback clears it")
 	for i in range(6):
-		rescue.intro._advance()
-	_check(not paused and rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Story resumes play and enables rescue beacon")
+		var key := InputEventKey.new()
+		key.keycode = KEY_ENTER if i % 2 == 0 else KEY_SPACE
+		key.pressed = true
+		Input.parse_input_event(key)
+		key = key.duplicate() as InputEventKey
+		key.pressed = false
+		Input.parse_input_event(key)
+		await process_frame
+		if i < 5:
+			_check(paused and rescue.intro._index == i + 1, "One key press advances exactly one line")
+	_check(not paused and gm.parent.can_process() and rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Story resumes play and enables rescue beacon")
 	gm.parent.global_position = rescue.rescue_point
 	rescue._physics_process(0.0)
 	_check(is_instance_valid(rescue.boss) and rescue.boss.data.max_hp >= 200.0, "Boss spawns at rescue site")

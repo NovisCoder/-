@@ -59,7 +59,7 @@ func _start_intro() -> void:
 	intro = preload("res://scenes/ui/frodo_intro.gd").new()
 	intro.finished.connect(_start_rescue, CONNECT_ONE_SHOT)
 	add_child(intro)
-	intro.begin(_whistle.stream)
+	intro.begin(_whistle.stream, _main)
 
 
 func _start_rescue() -> void:

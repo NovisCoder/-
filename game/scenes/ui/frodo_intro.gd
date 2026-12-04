@@ -9,6 +9,9 @@ const BACKDROP := "res://assets/art/first/frodo_story.jpg"
 
 var _beats: Array[Dictionary]
 var _index := 0
+var _open := false
+var _gameplay: Node
+var _previous_mode: Node.ProcessMode
 var _speaker: Label
 var _caption: RichTextLabel
 var _next: Button
@@ -18,7 +21,7 @@ var _bark := AudioStreamPlayer.new()
 var _coo := AudioStreamPlayer.new()
 
 
-func begin(bark_clip: AudioStream) -> void:
+func begin(bark_clip: AudioStream, gameplay: Node) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
 	_bark.stream = bark_clip
@@ -36,6 +39,10 @@ func begin(bark_clip: AudioStream) -> void:
 		{"speaker": "아기", "text": "아우! 아아!  [color=#9b5449]아기가 활짝 웃으며 짖는 소리가 들린 쪽을 가리켜요.[/color]", "voice": 2},
 	]
 	_build()
+	_gameplay = gameplay
+	_previous_mode = gameplay.process_mode
+	_gameplay.process_mode = Node.PROCESS_MODE_DISABLED
+	_open = true
 	get_tree().paused = true
 	_show_beat()
 
@@ -128,12 +135,34 @@ func _show_beat() -> void:
 	_next.text = ("찾으러 가기" if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
 
 
+func _process(_delta: float) -> void:
+	if _open and not get_tree().paused:
+		get_tree().paused = true
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not _open or not key:
+		return
+	get_viewport().set_input_as_handled()
+	if key.pressed and not key.echo and (
+		key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+		or key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+	):
+		_advance()
+
+
 func _advance() -> void:
+	if not _open:
+		return
 	_index += 1
 	if _index < _beats.size():
 		_show_beat()
 		return
+	_open = false
 	_next.disabled = true
+	if is_instance_valid(_gameplay):
+		_gameplay.process_mode = _previous_mode
 	get_tree().paused = false
 	finished.emit()
 	queue_free()
