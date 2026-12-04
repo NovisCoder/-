@@ -17,11 +17,16 @@ var _caption: RichTextLabel
 var _next: Button
 var _parent_picture: TextureRect
 var _baby_picture: TextureRect
+var _guest: TextureRect
+var _pointing := Line2D.new()
+var _pointing_outline := Line2D.new()
+var _chapter := "intro"
 var _bark := AudioStreamPlayer.new()
 var _coo := AudioStreamPlayer.new()
 
 
-func begin(bark_clip: AudioStream, gameplay: Node) -> void:
+func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro") -> void:
+	_chapter = chapter
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
 	_bark.stream = bark_clip
@@ -38,6 +43,24 @@ func begin(bark_clip: AudioStream, gameplay: Node) -> void:
 		{"speaker": parent_word, "text": "강아지가 도움이 필요한가 봐. 아가야, 같이 가서 구해 줄까?", "voice": 1},
 		{"speaker": "아기", "text": "아우! 아아!  [color=#9b5449]아기가 활짝 웃으며 짖는 소리가 들린 쪽을 가리켜요.[/color]", "voice": 2},
 	]
+	match _chapter:
+		"found":
+			_beats = [
+				{"speaker": "아기", "text": "아! 저어! [color=#9b5449]아기가 손가락으로 저 앞을 가리켜요.[/color]", "voice": 2},
+				{"speaker": parent_word, "text": "저기 있구나! 어서 가서 우리 멍멍이 구해주자, 아가야!", "voice": 1},
+				{"speaker": "수족구 바이러스", "text": "히히… 여기까지 찾아왔다고? [color=#9b5449]보스가 음흉한 미소를 지어요.[/color]", "voice": 3, "art": "hfmd_grin"},
+				{"speaker": "프로도", "text": "끼잉… [color=#9b5449]프로도가 눈썹과 꼬리를 축 늘어뜨리고 도움을 구하듯 바라봐요.[/color]", "voice": 3, "art": "frodo_waiting"},
+			]
+		"reunion":
+			_beats = [
+				{"speaker": parent_word, "text": "멍멍아! 어서 이리 와. 우리랑 같이 가자!", "voice": 1},
+				{"speaker": "아기", "text": "아우! 우아! [color=#9b5449]아기가 활짝 웃고 두 손을 뻗어 프로도를 반겨요.[/color]", "voice": 2},
+				{"speaker": "프로도", "text": "왈! 왈왈! [color=#9b5449]프로도가 활짝 웃으며 꼬리를 흔들어요.[/color]", "voice": 3, "sound": true, "art": "frodo_happy"},
+			]
+		"skills":
+			_beats = [
+				{"speaker": "프로도가 가족이 되었어요!", "text": "[b]J 짖어! 프로도[/b]  가까운 적을 살짝 밀어요.\n[b]K 물어! 프로도[/b]  적 한 마리를 물어요. J와 K는 하나만 켤 수 있어요.\n[b]L 가져와! 프로도[/b]  선물을 찾으러 가요. 20초마다 다시 사용할 수 있어요.", "voice": 3, "art": "frodo_happy"},
+			]
 	_build()
 	_gameplay = gameplay
 	_previous_mode = gameplay.process_mode
@@ -67,6 +90,16 @@ func _build() -> void:
 	_parent_picture = _portrait(canvas, Assets.appearance_key(parent_role, GameManager.parent_variant), 0.07, 0.48)
 	_baby_picture = _portrait(canvas, Assets.appearance_key(baby_role, GameManager.baby_variant), 0.54, 0.93)
 
+	for line in [_pointing_outline, _pointing]:
+		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		line.end_cap_mode = Line2D.LINE_CAP_ROUND
+		line.joint_mode = Line2D.LINE_JOINT_ROUND
+		line.antialiased = true
+		_baby_picture.add_child(line)
+		line.hide()
+	_baby_picture.resized.connect(_position_pointing)
+	_guest = _portrait(canvas, "", 0.43, 0.90)
+	_guest.hide()
 	var panel := PanelContainer.new()
 	var parchment := StyleBoxFlat.new()
 	parchment.bg_color = Color("#fff0d9")
@@ -124,6 +157,19 @@ func _show_beat() -> void:
 	_speaker.text = beat["speaker"]
 	_caption.text = beat["text"]
 	var voice: int = beat["voice"]
+	var art_key: String = beat.get("art", "")
+	_guest.visible = not art_key.is_empty()
+	_baby_picture.visible = art_key.is_empty()
+	var pointing := _chapter == "found" and _index == 0
+	_pointing.visible = pointing
+	_pointing_outline.visible = pointing
+	if pointing:
+		_position_pointing()
+	if _guest.visible:
+		var art := preload("res://assets/art/game_art.gd")
+		_guest.texture = art.art_texture(art_key)
+		if not _guest.texture:
+			_guest.texture = art.art_texture("hfmd_boss" if art_key == "hfmd_grin" else "frodo")
 	_parent_picture.modulate = Color.WHITE if voice == 1 else Color(0.78, 0.71, 0.73, 1.0)
 	_baby_picture.modulate = Color.WHITE if voice == 2 else Color(0.78, 0.71, 0.73, 1.0)
 	_baby_picture.offset_top = -10.0 if voice == 2 else 0.0
@@ -132,7 +178,25 @@ func _show_beat() -> void:
 	elif voice == 2:
 		_coo.pitch_scale = 1.2 if _index == _beats.size() - 1 else 0.92
 		_coo.play()
-	_next.text = ("찾으러 가기" if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
+	_next.text = ({"intro": "찾으러 가기", "found": "구출하기", "reunion": "프로도와 함께", "skills": "게임 계속"}.get(_chapter, "계속") if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
+
+
+func _position_pointing() -> void:
+	var extent := minf(_baby_picture.size.x, _baby_picture.size.y)
+	var center := _baby_picture.size * 0.5
+	var shoulder := center + Vector2(-0.12, 0.14) * extent
+	var elbow := shoulder + Vector2(-0.085, 0.025) * extent
+	var hand := elbow + Vector2(-0.12, -0.05) * extent
+	var finger := hand + Vector2(-0.057, -0.008) * extent
+	var points := PackedVector2Array([shoulder, elbow, hand, finger])
+	var shades := [Color("#f3bc94"), Color("#955d47"), Color("#f4c5a5"), Color("#c98e64")]
+	var tone: Color = shades[clampi(GameManager.baby_variant, 0, 3)]
+	_pointing_outline.width = extent * 0.049
+	_pointing_outline.default_color = tone.darkened(0.34)
+	_pointing_outline.points = points
+	_pointing.width = extent * 0.037
+	_pointing.default_color = tone
+	_pointing.points = points
 
 
 func _process(_delta: float) -> void:
