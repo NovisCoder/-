@@ -75,12 +75,20 @@ func _run() -> void:
 	for name in ["HealthBackground", "RecordBackground", "TimeBackground", "XpBar"]:
 		var widget := hud.get_node(name) as Control
 		_check(not boss_rect.intersects(widget.get_global_rect()), "Boss HUD stays clear of " + name)
+	var spawner = scene.get_node("EnemySpawner")
+	_check(spawner.current_interval() >= 2.5 and spawner._boss_encounter,
+		"Boss fight slows ordinary spawns")
+	_check(rescue.boss.has_node("BossNameplate") and rescue.boss.data.radius == 42.0,
+		"Boss is larger with a world nameplate")
+	_check(gm.parent.find_nearest_enemy(300.0) == rescue.boss,
+		"Within range, regular mobs do not steal boss targeting")
 	rescue.boss.take_damage(10000.0)
+	_check(not spawner._boss_encounter, "Boss defeat restores normal spawning")
 	await process_frame
 	rescue._physics_process(0.0)
 	_check(paused and rescue.stage == rescue.Stage.REUNION, "Boss defeat opens paused reunion")
 	var reunion = rescue.intro
-	for i in range(3):
+	for i in range(reunion._beats.size()):
 		reunion._advance()
 	_check(paused and rescue.stage == rescue.Stage.SKILLS and rescue.intro._beats.size() == 1,
 		"Skill introduction follows reunion without resuming the fight")

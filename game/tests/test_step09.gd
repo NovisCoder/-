@@ -66,7 +66,7 @@ func _physics_process(_delta: float) -> bool:
 			sp().spawn_table = fixture
 			var d := names_from_picks(300)
 			check("0분: 감기 바이러스만 (%s)" % str(d), d.keys() == ["감기 바이러스"])
-			check("0분 난이도: 간격 1초, 최대 40, 체력 ×1", is_equal_approx(sp().current_interval(), 1.0) and sp().current_max_enemies() == 40 and is_equal_approx(sp().current_hp_multiplier(), 1.0))
+			check("0분 난이도: 간격 1.25초, 최대 34, 체력 ×1", is_equal_approx(sp().current_interval(), 1.25) and sp().current_max_enemies() == 34 and is_equal_approx(sp().current_hp_multiplier(), 1.0))
 			key(KEY_T)  # 키로 1분 (입력 처리 확인)
 		20:
 			var d := names_from_picks(800)
@@ -80,13 +80,13 @@ func _physics_process(_delta: float) -> bool:
 			sp().debug_skip_minute(); sp().debug_skip_minute()
 		24:
 			print("  5분 난이도: 간격 %.3f, 최대 %d, 체력 ×%.2f, 속도 ×%.2f" % [sp().current_interval(), sp().current_max_enemies(), sp().current_hp_multiplier(), sp().current_speed_multiplier()])
-			check("5분: 간격 약 0.44초", absf(sp().current_interval() - pow(0.85, 5.0)) < 0.01)
-			check("5분: 최대 115마리", sp().current_max_enemies() == 115)
-			check("5분: 적 체력 ×1.6", absf(sp().current_hp_multiplier() - 1.6) < 0.01)
+			check("5분: 간격 약 0.82초", absf(sp().current_interval() - 1.25 * pow(0.92, 5.0)) < 0.01)
+			check("5분: 최대 79마리", sp().current_max_enemies() == 79)
+			check("5분: 적 체력 ×1.4", absf(sp().current_hp_multiplier() - 1.4) < 0.01)
 			var v: Node2D = sp().spawn_at(Vector2(2000, 2000), load("res://data/enemies/cold_virus.tres"))
 			saved["v"] = v
 		26:
-			check("강화된 바이러스 체력 약 24 (15×1.6)", absf(saved["v"].hp - 24.0) < 0.2)
+			check("강화된 바이러스 체력 약 21 (15×1.4)", absf(saved["v"].hp - 21.0) < 0.2)
 			check("모양이 서로 다름 (가시 16점·뭉게 20점·연기 18점)", load("res://scenes/enemies/enemy.gd")._make_shape(0, 14).size() == 16 and load("res://scenes/enemies/enemy.gd")._make_shape(1, 26).size() == 20 and load("res://scenes/enemies/enemy.gd")._make_shape(2, 16).size() == 18)
 			saved["v"].queue_free()
 			sp().debug_time_offset = 0.0
@@ -128,7 +128,7 @@ func _physics_process(_delta: float) -> bool:
 		703:
 			sp().enabled = false
 			var added: int = get_nodes_in_group("enemies").size() - saved["count"]
-			check("웨이브: 12마리가 한꺼번에 (%d)" % added, added >= 12 and added <= 13)
+			check("웨이브: 9마리가 한꺼번에 (%d)" % added, added >= 9 and added <= 10)
 			sp().clear_all()
 		710:
 			check("최대 수에 도달하면 더 안 만듦", true)

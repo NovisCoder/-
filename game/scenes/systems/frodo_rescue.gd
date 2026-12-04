@@ -87,7 +87,7 @@ func _start_rescue() -> void:
 	_set_dog("frodo_waiting")
 	dog.visible = true
 	_whistle.play()
-	_notice("어디선가 강아지가 짖어요! 표시를 따라 프로도를 구하러 가요.", 5.0)
+	_notice("어디선가 강아지가 짖어요! 표시를 따라 강아지를 구하러 가요.", 5.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -143,12 +143,36 @@ func _physics_process(delta: float) -> void:
 
 
 func _begin_fight() -> void:
+	boss.add_to_group("active_rescue_boss")
+	_spawner.set_boss_encounter(true)
+	_add_boss_nameplate()
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy != boss and enemy.global_position.distance_to(boss.global_position) < 220.0:
+			enemy.apply_knockback(boss.global_position.direction_to(enemy.global_position) * 475.0)
 	stage = Stage.FIGHT
 	_alert_left = 3.0
 	_set_dog("frodo_scared")
 
 
+func _add_boss_nameplate() -> void:
+	var nameplate := Label.new()
+	nameplate.name = "BossNameplate"
+	nameplate.text = boss.data.display_name
+	nameplate.z_index = 5
+	nameplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nameplate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nameplate.position = Vector2(-104.0, -boss.data.radius * 1.75)
+	nameplate.custom_minimum_size.x = 208.0
+	nameplate.add_theme_font_override("font", preload("res://assets/fonts/NanumGothic-Bold.ttf"))
+	nameplate.add_theme_font_size_override("font_size", 19)
+	nameplate.add_theme_color_override("font_color", Color("#fff0c9"))
+	nameplate.add_theme_color_override("font_outline_color", Color("#5c2631"))
+	nameplate.add_theme_constant_override("outline_size", 9)
+	boss.add_child(nameplate)
+
+
 func _rescue(_enemy: Enemy) -> void:
+	_spawner.set_boss_encounter(false)
 	stage = Stage.REUNION
 	_alert_left = 0.0
 	_boss_panel.hide()
@@ -420,11 +444,11 @@ func _update_ui(target: Node2D) -> void:
 		_boss_bar.max_value = boss.data.max_hp * boss.hp_multiplier
 		_boss_bar.value = boss.hp
 		_boss_text.text = "수족구 바이러스   %d / %d" % [ceili(boss.hp), ceili(_boss_bar.max_value)]
-	var basic := "프로도까지 %d m" % roundi(target.global_position.distance_to(rescue_point) / 10.0)
+	var basic := "강아지까지 %d m" % roundi(target.global_position.distance_to(rescue_point) / 10.0)
 	if stage == Stage.ALLY:
 		basic = "프로도 · 선물 %d개" % _gifts.size()
 	elif stage == Stage.FIGHT and is_instance_valid(boss):
-		basic = "프로도를 지켜 주세요!"
+		basic = "강아지를 지켜 주세요!"
 	_status.text = basic
 	_alert.visible = _message_timer > 0.0 and not _warning.visible
 	_alert.text = _message
