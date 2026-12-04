@@ -2,21 +2,24 @@ extends CanvasLayer
 ## Original illustrated opening. The arena is loaded but frozen until Start.
 
 const FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
-const SHOTS := [
-	["night", 3.4, "오늘도 우리 아가가 건강하게 자라기를.", 1.07],
-	["play", 2.3, "다음 날, 햇살 아래 놀이터를 달리고", 1.05],
-	["mall", 2.1, "백화점에서 마음에 드는 장난감을 발견하고", 1.07],
-	["park", 2.1, "놀이공원에서 맘껏 웃었어요.", 1.06],
-	["risk", 1.45, "작은 손이 닿는 물건.", 1.24, Vector2(0.33, 0.74)],
-	["risk", 1.35, "빛 사이로 떠도는 작은 먼지.", 1.23, Vector2(0.51, 0.42)],
-	["risk", 1.55, "그리고 가까이서 들린 기침 소리.", 1.25, Vector2(0.72, 0.30)],
-	["resolve", 3.4, "우리 아가를 지켜야 해!", 1.12],
-]
+signal completed
 
+const SHOTS := [
+	["night", 5.8, "달빛이 커튼 아래로 살며시 내려앉은 밤이었어요.\n엄마와 아빠는 곤히 잠든 아기의 숨소리를 가만히 들었어요.", 1.07],
+	["night", 4.8, "“오늘도 잘 자랐구나. 내일도 건강하게 놀자.”\n두 사람은 이불을 여며 주고 서로를 보며 웃었어요.", 1.11],
+	["play", 4.6, "다음 날, 문을 열자 햇살이 쏟아졌어요.\n놀이터에서 아기는 작은 발로 타닥타닥 달렸지요.", 1.05],
+	["mall", 4.4, "백화점에선 신기한 장난감이 눈에 쏙 들어왔어요.\n아기는 두 손을 뻗고 방긋 웃었답니다.", 1.07],
+	["park", 4.4, "놀이공원에선 회전목마가 빙글빙글.\n아기의 까르르 웃음도 음악을 따라 빙글빙글 돌았어요.", 1.06],
+	["risk", 3.6, "그런데 아기가 손을 뻗는 순간, 엄마의 눈길이 작은 손잡이에 머물렀어요.", 1.24, Vector2(0.33, 0.74)],
+	["risk", 3.4, "햇살 속에 떠오르는 먼지 사이엔 눈에 보이지 않는 병균도 숨어 있을지 몰라요.", 1.23, Vector2(0.51, 0.42)],
+	["risk", 3.5, "“콜록, 콜록.” 가까이서 기침 소리가 들리자 아빠도 걸음을 멈췄어요.", 1.25, Vector2(0.72, 0.30)],
+	["resolve", 5.6, "엄마와 아빠는 아기의 손을 꼭 잡았어요.\n“아가가 마음껏 웃고 놀 수 있게, 우리 아가를 지켜야 해!”", 1.12],
+]
 var _arena: Node
 var _previous_mode: Node.ProcessMode
 var _open := false
 var _ready_to_play := false
+var _before_lobby := false
 var _index := 0
 var _elapsed := 0.0
 var _focal := Vector2(0.50, 0.48)
@@ -27,7 +30,8 @@ var _prompt: Control
 var _start: Button
 
 
-func begin(arena: Node) -> void:
+func begin(arena: Node, before_lobby := false, prompt_only := false) -> void:
+	_before_lobby = before_lobby
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 15
 	_arena = arena
@@ -36,7 +40,10 @@ func begin(arena: Node) -> void:
 	get_tree().paused = true
 	_open = true
 	_build()
-	_show_shot()
+	if prompt_only:
+		_show_prompt()
+	else:
+		_show_shot()
 
 
 func _build() -> void:
@@ -65,6 +72,8 @@ func _build() -> void:
 	footer.offset_top = -108
 	footer.offset_bottom = -21
 	_caption = _make_label("", 29)
+	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_caption.custom_minimum_size.x = 920.0
 	footer.add_child(_caption)
 	var skip := Button.new()
 	skip.text = "오프닝 건너뛰기  ·  Esc"
@@ -166,6 +175,10 @@ func _next_shot() -> void:
 
 
 func _show_prompt() -> void:
+	if _before_lobby:
+		_ready_to_play = true
+		_finish()
+		return
 	_ready_to_play = true
 	_montage.hide()
 	_prompt.show()
@@ -178,4 +191,5 @@ func _finish() -> void:
 	_open = false
 	_arena.process_mode = _previous_mode
 	get_tree().paused = false
+	completed.emit()
 	queue_free()

@@ -11,18 +11,24 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var gm = root.get_node("GameManager")
-	gm.play_opening_next_run = true
-	var arena: Node = load("res://scenes/main/main.tscn").instantiate()
-	root.add_child(arena)
-	current_scene = arena
-	await process_frame
-	var opening = arena.get_node("OpeningStory")
-	_check(paused and not gm.parent.can_process(), "Opening blocks combat")
-	_check(opening._picture.texture != null, "Opening displays nursery shot")
+	var title: Node = load("res://scenes/ui/title.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	title.get_node("%StartButton").pressed.emit()
+	var opening = title.get_node("OpeningStory")
+	_check(paused and current_scene.name == "Title", "Opening is before character selection")
 	for i in range(opening.SHOTS.size()):
 		_check(opening._picture.texture != null, "Opening art shot %d" % (i + 1))
 		opening._next_shot()
-	_check(opening._prompt.visible and paused and not gm.parent.can_process(), "Start prompt keeps gameplay paused")
+	for i in range(4):
+		await process_frame
+	_check(current_scene.name == "Lobby" and not paused, "Opening leads to the character lobby")
+	current_scene.get_node("%BeginButton").pressed.emit()
+	for i in range(4):
+		await process_frame
+	opening = current_scene.get_node("OpeningStory")
+	_check(opening._prompt.visible and not opening._montage.visible and paused and not gm.parent.can_process(),
+		"Only the start prompt appears after selection and keeps gameplay paused")
 	var key := InputEventKey.new()
 	key.keycode = KEY_ENTER
 	key.pressed = true

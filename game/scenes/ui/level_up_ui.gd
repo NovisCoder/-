@@ -26,6 +26,13 @@ const BOLD_FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
 @onready var hint_label: Label = %HintLabel
 @onready var confirm_button: Button = %ConfirmButton
 
+const LobbyAssets = preload("res://scenes/ui/lobby_assets.gd")
+var _parent_face: TextureRect
+var _baby_face: TextureRect
+var _inherit_face: TextureRect
+var _parent_header: Label
+var _baby_header: Label
+
 var _parent_group: ButtonGroup
 var _baby_group: ButtonGroup
 var _inherit_group: ButtonGroup
@@ -34,10 +41,62 @@ var _inherit_group: ButtonGroup
 func _ready() -> void:
 	visible = false
 	confirm_button.pressed.connect(_on_confirm_pressed)
+	_parent_header = parent_section.get_node("ParentLabel")
+	_baby_header = baby_section.get_node("BabyLabel")
+	_parent_face = _add_face(_parent_header, Color("#294967"))
+	_baby_face = _add_face(_baby_header, Color("#663d37"))
+	_inherit_face = _add_face(inherit_section.get_node("InheritLabel"), Color("#663d37"))
+
+
+func _add_face(label: Label, color: Color) -> TextureRect:
+	var section := label.get_parent()
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	section.add_child(header)
+	section.move_child(header, 0)
+	var badge := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(13)
+	badge.add_theme_stylebox_override("panel", style)
+	header.add_child(badge)
+	var portrait := TextureRect.new()
+	portrait.custom_minimum_size = Vector2(58, 50)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge.add_child(portrait)
+	label.reparent(header, false)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return portrait
+
+
+func _refresh_faces() -> void:
+	var parent_role := "dad" if GameManager.parent_type == GameManager.ParentType.DAD else "mom"
+	var baby_role := "son" if GameManager.baby_gender == GameManager.BabyGender.SON else "daughter"
+	_parent_face.texture = LobbyAssets.texture(LobbyAssets.portrait_path(
+		LobbyAssets.appearance_key(parent_role, GameManager.parent_variant)))
+	_baby_face.texture = LobbyAssets.texture(LobbyAssets.portrait_path(
+		LobbyAssets.appearance_key(baby_role, GameManager.baby_variant)))
+	_parent_face.texture = _crop_face(_parent_face.texture)
+	_baby_face.texture = _crop_face(_baby_face.texture)
+	_inherit_face.texture = _baby_face.texture
+	_parent_header.text = ("아빠" if parent_role == "dad" else "엄마") + "의 스킬 · 하나 선택"
+	_baby_header.text = "아기의 스킬 · 하나 선택"
+
+
+func _crop_face(source: Texture2D) -> Texture2D:
+	if not source:
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = source
+	var size := source.get_size()
+	atlas.region = Rect2(size * Vector2(0.22, 0.09), size * Vector2(0.56, 0.56))
+	return atlas
 
 
 ## UpgradeManager 가 부릅니다.
 func open(level: int, parent_cards: Array[UpgradeData], baby_cards: Array[UpgradeData]) -> void:
+	_refresh_faces()
 	title_label.text = "레벨 업!  Lv %d" % level
 	_parent_group = _fill_cards(parent_cards_box, parent_cards)
 	_baby_group = _fill_cards(baby_cards_box, baby_cards)
@@ -50,6 +109,7 @@ func open(level: int, parent_cards: Array[UpgradeData], baby_cards: Array[Upgrad
 
 ## 유산 모드로 엽니다. (UpgradeManager 가 부모가 쓰러질 때 부름)
 func open_inherit(parent_word: String, cards: Array[UpgradeData]) -> void:
+	_refresh_faces()
 	title_label.text = "유산"
 	inherit_label.text = "%s가 남긴 것 중 하나를 아기가 물려받아요" % parent_word
 	_inherit_group = _fill_cards(inherit_cards_box, cards)
