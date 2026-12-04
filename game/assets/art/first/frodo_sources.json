@@ -28,5 +28,26 @@
                         "reference_ids":  [
                                               "3cdb990a-a107-4199-a914-24e80ea21d34"
                                           ]
-                    }
+                    },
+    "frodo_scared":  {
+                         "generation_id":  "a809aea1-dd1a-4724-b61a-8390ebe8a184",
+                         "reference_ids":  [
+                                               "3cdb990a-a107-4199-a914-24e80ea21d34",
+                                               "c86ed34b-1c43-4b56-a110-86076a0eaff8"
+                                           ]
+                     },
+    "frodo_happy":  {
+                        "generation_id":  "1942be39-dbc0-46c2-a01f-6b10342c28e9",
+                        "reference_ids":  [
+                                              "3cdb990a-a107-4199-a914-24e80ea21d34",
+                                              "c86ed34b-1c43-4b56-a110-86076a0eaff8"
+                                          ]
+                    },
+    "hfmd_grin":  {
+                      "generation_id":  "b9bc6034-b8de-47d6-91ac-ef7ace4016dd",
+                      "reference_ids":  [
+                                            "3cdb990a-a107-4199-a914-24e80ea21d34",
+                                            "f9a36881-c7f6-429f-a3b6-28a4f4116fd3"
+                                        ]
+                  }
 }

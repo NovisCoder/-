@@ -62,13 +62,27 @@ func _run() -> void:
 	gm.parent.global_position = rescue.rescue_point
 	rescue._physics_process(0.0)
 	_check(is_instance_valid(rescue.boss) and rescue.boss.data.max_hp >= 200.0, "Boss spawns at rescue site")
+	_check(paused and rescue.stage == rescue.Stage.FOUND, "Discovery stops play and turns the beacon off")
+	var discovery = rescue.intro
+	for i in range(4):
+		discovery._advance()
+	rescue._physics_process(0.0)
+	_check(rescue._boss_panel.visible and rescue._warning.visible and absf(rescue._boss_bar.value - rescue.boss.hp) < 1.0,
+		"Fight shows central warning and live boss health")
 	rescue.boss.take_damage(10000.0)
-	_check(rescue.stage == rescue.Stage.ALLY and not rescue.dog.is_in_group("enemies"), "Boss defeat recruits Frodo")
-	rescue._toggle(0)
-	_check(rescue.skill == rescue.Skill.NONE, "J locked before level 3")
-	rescue._gain_xp(8.0)
-	_check(rescue.level >= 3, "Frodo earns independent XP")
-	rescue.level = 15
+	await process_frame
+	rescue._physics_process(0.0)
+	_check(paused and rescue.stage == rescue.Stage.REUNION, "Boss defeat opens paused reunion")
+	var reunion = rescue.intro
+	for i in range(3):
+		reunion._advance()
+	_check(paused and rescue.stage == rescue.Stage.SKILLS and rescue.intro._beats.size() == 1,
+		"Skill introduction follows reunion without resuming the fight")
+	var tutorial = rescue.intro
+	tutorial._advance()
+	rescue._physics_process(0.0)
+	_check(not paused and rescue.stage == rescue.Stage.ALLY and rescue._buttons.all(func(button): return button.visible),
+		"All three skills unlock on joining")
 	rescue._toggle(0)
 	_check(rescue.skill == rescue.Skill.BARK, "J enables bark")
 	rescue._toggle(1)

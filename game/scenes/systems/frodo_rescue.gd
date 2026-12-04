@@ -6,7 +6,7 @@ const BOSS := preload("res://data/enemies/hfmd_boss.tres")
 const RESCUE_LEVEL := 6
 const FETCH_COOLDOWN := 20.0
 const GIFTS := ["별 리본", "포근한 코트", "작은 운동화", "달 모양 장난감"]
-enum Stage { WAITING, TRAPPED, ALLY }
+enum Stage { WAITING, TRAPPED, FOUND, FIGHT, REUNION, SKILLS, ALLY }
 enum Skill { NONE, BARK, BITE }
 
 var stage := Stage.WAITING
@@ -14,8 +14,6 @@ var intro_enabled := true
 var intro_pending := false
 var intro: CanvasLayer
 var skill := Skill.NONE
-var level := 1
-var xp := 0.0
 var fetch_enabled := false
 var fetch_remaining := 0.0
 var away_remaining := 0.0
@@ -23,6 +21,14 @@ var rescue_point := Vector2.ZERO
 var boss: Enemy
 var dog := Sprite2D.new()
 var _clock := 0.0
+var _alert_left := 0.0
+var _boss_panel: Control
+var _boss_bar: ProgressBar
+var _boss_text: Label
+var _warning: Label
+var _wander_offset := Vector2(40, 60)
+var _wander_left := 0.0
+var _wander_step := 0
 var _fetch_direction := Vector2.RIGHT
 var _action_timer := 0.0
 var _ring := 0.0
@@ -33,6 +39,7 @@ var _status: Label
 var _buttons: Array[Button] = []
 var _gifts: Array[String] = []
 var _whistle := AudioStreamPlayer.new()
+var _rattle := AudioStreamPlayer.new()
 
 @onready var _main := get_parent()
 @onready var _spawner = _main.get_node("EnemySpawner")
@@ -44,8 +51,10 @@ func _ready() -> void:
 	add_child(dog)
 	_whistle.stream = _make_bark()
 	add_child(_whistle)
+	_rattle.stream = _make_rattle()
+	_rattle.volume_db = -14.0
+	add_child(_rattle)
 	_main.get_node("ExperienceSystem").leveled_up.connect(_on_level)
-	_main.get_node("ExperienceSystem").xp_collected.connect(_on_xp)
 	_build_ui()
 
 
@@ -56,10 +65,14 @@ func _on_level(value: int) -> void:
 
 func _start_intro() -> void:
 	intro_pending = false
+	_open_scene("intro", _start_rescue)
+
+
+func _open_scene(chapter: String, done: Callable) -> void:
 	intro = preload("res://scenes/ui/frodo_intro.gd").new()
-	intro.finished.connect(_start_rescue, CONNECT_ONE_SHOT)
+	intro.finished.connect(done, CONNECT_ONE_SHOT)
 	add_child(intro)
-	intro.begin(_whistle.stream, _main)
+	intro.begin(_whistle.stream, _main, chapter)
 
 
 func _start_rescue() -> void:
@@ -78,6 +91,8 @@ func _start_rescue() -> void:
 func _physics_process(delta: float) -> void:
 	if GameManager.state == GameManager.State.GAME_OVER:
 		_interface.hide()
+		_boss_panel.hide()
+		_warning.hide()
 		return
 	if stage == Stage.WAITING and not is_instance_valid(intro):
 		_on_level(GameManager.level)
@@ -90,15 +105,28 @@ func _physics_process(delta: float) -> void:
 	var target := GameManager.current_target
 	if not is_instance_valid(target):
 		return
-	if stage == Stage.TRAPPED:
-		if not is_instance_valid(boss) and target.global_position.distance_to(rescue_point) < 270.0:
-			boss = _spawner.spawn_at(rescue_point + Vector2(0, -95), BOSS)
-			if boss:
-				boss.died.connect(_rescue)
-				for i in range(3):
-					var guard_offset := Vector2.from_angle(TAU * i / 3.0) * 82.0
-					_spawner.spawn_at(rescue_point + guard_offset)
-				_notice("수족구 바이러스 보스가 나타났어요! 프로도를 구해 주세요.", 4.0)
+	_alert_left = maxf(0.0, _alert_left - delta)
+	if stage == Stage.TRAPPED and target.global_position.distance_to(rescue_point) < 270.0:
+		boss = _spawner.spawn_at(rescue_point + Vector2(0, -95), BOSS)
+		if boss:
+			stage = Stage.FOUND
+			queue_redraw()
+			_status.text = ""
+			boss.died.connect(_rescue)
+			for i in range(3):
+				var guard_offset := Vector2.from_angle(TAU * i / 3.0) * 82.0
+				_spawner.spawn_at(rescue_point + guard_offset)
+			_open_scene("found", _begin_fight)
+			return
+	elif stage == Stage.FIGHT:
+		dog.position = rescue_point + Vector2(sin(_clock * 52.0) * 2.9, cos(_clock * 45.0) * 1.7)
+		dog.rotation = sin(_clock * 42.0) * 0.07
+	elif stage == Stage.REUNION and not is_instance_valid(intro):
+		_open_scene("reunion", _finish_reunion)
+		return
+	elif stage == Stage.SKILLS and not is_instance_valid(intro):
+		_open_scene("skills", _join)
+		return
 	elif stage == Stage.ALLY:
 		_follow(target, delta)
 	_update_ui(target)
@@ -106,14 +134,32 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 
+func _begin_fight() -> void:
+	stage = Stage.FIGHT
+	_alert_left = 3.0
+	_set_dog("frodo_scared")
+
+
 func _rescue(_enemy: Enemy) -> void:
+	stage = Stage.REUNION
+	_alert_left = 0.0
+	_boss_panel.hide()
+	_warning.hide()
+	dog.rotation = 0.0
+	_set_dog("frodo_happy")
+
+
+func _finish_reunion() -> void:
+	stage = Stage.SKILLS
+	_open_scene("skills", _join)
+
+
+func _join() -> void:
 	stage = Stage.ALLY
 	_set_dog("frodo")
 	_notice("프로도가 가족과 함께해요!", 4.0)
 
-
 func _follow(target: Node2D, delta: float) -> void:
-	_gain_xp(delta * 0.22)
 	fetch_remaining = maxf(0.0, fetch_remaining - delta)
 	_action_timer = maxf(0.0, _action_timer - delta)
 	if away_remaining > 0.0:
@@ -138,8 +184,14 @@ func _follow(target: Node2D, delta: float) -> void:
 		_fetch_direction = Vector2.from_angle(_clock)
 		_notice("프로도가 선물을 찾으러 갔어요.", 3.0)
 		return
-	var radius := 53.0 if skill == Skill.BARK else 105.0
-	var destination := target.global_position + Vector2.from_angle(_clock * 2.1) * radius
+	_wander_left -= delta
+	if _wander_left <= 0.0:
+		_wander_step += 1
+		_wander_left = 0.65 + float(_wander_step % 4) * 0.22
+		var radius := 53.0 if skill == Skill.BARK else 105.0
+		var turn := float(posmod(_wander_step * 137, 360)) * PI / 180.0
+		_wander_offset = Vector2.from_angle(turn) * radius * (0.48 + float(_wander_step % 5) * 0.12)
+	var destination := target.global_position + _wander_offset
 	var victim: Enemy = null
 	if skill == Skill.BITE:
 		victim = _nearest(target.global_position, 190.0)
@@ -184,30 +236,23 @@ func _nearest(point: Vector2, radius: float) -> Enemy:
 	return closest
 
 
-func _on_xp(amount: int) -> void:
-	if stage == Stage.ALLY:
-		_gain_xp(float(amount) * 0.42)
-
-
-func _gain_xp(amount: float) -> void:
-	xp += amount
-	while xp >= 1.5 + level * 0.32:
-		xp -= 1.5 + level * 0.32
-		level += 1
-		if level in [3, 10, 15]:
-			_notice("프로도 Lv.%d · 새 기술을 배웠어요!" % level, 3.0)
-
-
 func _deliver_gift() -> void:
 	var roll := randf()
 	var gift := ""
 	var baby := GameManager.baby as CharacterBase
-	if roll < 0.25 and is_instance_valid(baby):
-		baby.multiply_stat("damage_taken_multiplier", 0.95)
-		gift = "달빛 목걸이 · 받는 피해 5% 감소"
-	elif roll < 0.5 and is_instance_valid(baby):
+	if roll < 0.24 and is_instance_valid(baby):
+		baby.heal_fraction(0.24)
+		_rattle.play()
+		gift = "딸랑이 · 기분이 좋아져 최대 체력의 24% 회복"
+	elif roll < 0.42 and is_instance_valid(baby):
 		baby.add_stat("attack_damage", 2.0)
-		gift = "별빛 장갑 · 아기 공격력 +2"
+		gift = "아빠 핸드폰 · 신이 나서 아기 공격력 +2"
+	elif roll < 0.57 and is_instance_valid(baby):
+		baby.multiply_stat("damage_taken_multiplier", 0.95)
+		gift = "폭신한 무릎 보호대 · 받는 피해 5% 감소"
+	elif roll < 0.68 and is_instance_valid(baby):
+		baby.multiply_stat("move_speed", 1.05)
+		gift = "삑삑이 신발 · 아기 이동 속도 +5%"
 	else:
 		gift = GIFTS[randi_range(0, GIFTS.size() - 1)]
 	_gifts.append(gift)
@@ -227,7 +272,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _toggle(index: int) -> void:
-	if stage != Stage.ALLY or level < [3, 10, 15][index]:
+	if stage != Stage.ALLY:
 		return
 	if index == 2:
 		fetch_enabled = not fetch_enabled
@@ -278,19 +323,70 @@ func _build_ui() -> void:
 		row.add_child(button)
 		_buttons.append(button)
 	_interface.hide()
+	_build_boss_hud(layer)
+
+
+func _build_boss_hud(layer: CanvasLayer) -> void:
+	var panel := VBoxContainer.new()
+	layer.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	panel.offset_left = -255
+	panel.offset_right = 255
+	panel.offset_top = 76
+	panel.add_theme_constant_override("separation", 4)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_panel = panel
+	_boss_text = Label.new()
+	_boss_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_text.add_theme_font_size_override("font_size", 24)
+	_boss_text.add_theme_color_override("font_outline_color", Color("#4e2228"))
+	_boss_text.add_theme_constant_override("outline_size", 8)
+	panel.add_child(_boss_text)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.custom_minimum_size.y = 19
+	_boss_bar.show_percentage = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("#54242c")
+	bg.set_corner_radius_all(8)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("#f27b83")
+	fill.set_corner_radius_all(8)
+	_boss_bar.add_theme_stylebox_override("background", bg)
+	_boss_bar.add_theme_stylebox_override("fill", fill)
+	panel.add_child(_boss_bar)
+	_warning = Label.new()
+	_warning.text = "수족구 바이러스 등장!"
+	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warning.add_theme_font_override("font", preload("res://assets/fonts/NanumGothic-Bold.ttf"))
+	_warning.add_theme_font_size_override("font_size", 61)
+	_warning.add_theme_color_override("font_color", Color("#fff2cb"))
+	_warning.add_theme_color_override("font_outline_color", Color("#7b2634"))
+	_warning.add_theme_constant_override("outline_size", 17)
+	layer.add_child(_warning)
+	_warning.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_boss_panel.hide()
+	_warning.hide()
 
 
 func _update_ui(target: Node2D) -> void:
 	_interface.visible = stage != Stage.WAITING
+	_boss_panel.visible = stage == Stage.FIGHT and is_instance_valid(boss)
+	_warning.visible = _boss_panel.visible and _alert_left > 0.0
+	if _boss_panel.visible:
+		_boss_bar.max_value = boss.data.max_hp * boss.hp_multiplier
+		_boss_bar.value = boss.hp
+		_boss_text.text = "수족구 바이러스   %d / %d" % [ceili(boss.hp), ceili(_boss_bar.max_value)]
 	var basic := "프로도까지 %d m" % roundi(target.global_position.distance_to(rescue_point) / 10.0)
 	if stage == Stage.ALLY:
-		basic = "프로도 Lv.%d · 선물 %d개" % [level, _gifts.size()]
-	elif is_instance_valid(boss) and not boss.is_dying():
-		basic = "수족구 바이러스 · HP %d / %d" % [ceili(boss.hp), ceili(boss.data.max_hp * boss.hp_multiplier)]
+		basic = "프로도 · 선물 %d개" % _gifts.size()
+	elif stage == Stage.FIGHT and is_instance_valid(boss):
+		basic = "프로도를 지켜 주세요!"
 	_status.text = _message if _message_timer > 0.0 else basic
 	for i in _buttons.size():
 		var button := _buttons[i]
-		button.visible = stage == Stage.ALLY and level >= [3, 10, 15][i]
+		button.visible = stage == Stage.ALLY
 		var active := fetch_enabled if i == 2 else int(skill) == i + 1
 		button.modulate = Color(1.0, 1.0, 0.73) if active else Color(1.0, 1.0, 1.0, 0.52)
 		button.text = ["J  짖어! 프로도", "K  물어! 프로도", "L  가져와! 프로도"][i]
@@ -332,5 +428,19 @@ func _make_bark() -> AudioStreamWAV:
 		var sample := (sin(TAU * (340.0 * t - 560.0 * t * t))
 			+ sin(TAU * (610.0 * t - 780.0 * t * t)) * 0.46) * envelope
 		data.encode_s16(i * 2, int(sample * 5600.0))
+	clip.data = data
+	return clip
+
+func _make_rattle() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 16000
+	var data := PackedByteArray()
+	data.resize(5200 * 2)
+	for i in range(5200):
+		var t := float(i) / 16000.0
+		var pulse := exp(-fmod(t, 0.095) * 75.0) * (1.0 - t / 0.325)
+		var sample := sin(TAU * 1200.0 * t) + sin(TAU * 2317.0 * t) * 0.45
+		data.encode_s16(i * 2, int(sample * pulse * 4200.0))
 	clip.data = data
 	return clip
