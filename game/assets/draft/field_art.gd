@@ -60,7 +60,8 @@ func _process(delta: float) -> void:
 		if velocity.length_squared() > 20.0:
 			_direction = velocity.normalized()
 			if absf(velocity.x) > 10.0:
-				_facing = signf(velocity.x)
+				# The source portraits face left before mirroring.
+				_facing = -signf(velocity.x)
 		if was_moving or _movement > 0.0:
 			queue_redraw()
 	if reacting:

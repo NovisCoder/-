@@ -32,6 +32,18 @@ func _verify() -> void:
 	root.add_child(arena)
 	current_scene = arena
 	await process_frame
+	for name in ["Parent", "Baby"]:
+		var actor = arena.get_node("World/" + name)
+		var visual = actor.get_node("Visual").find_child("*Art*", false, false)
+		if visual:
+			actor.velocity = Vector2(140, 0)
+			visual._process(1.0 / 60.0)
+			ok = _check(visual._facing == -1.0, name + " art faces right when moving right") and ok
+			actor.velocity = Vector2(-140, 0)
+			visual._process(1.0 / 60.0)
+			ok = _check(visual._facing == 1.0, name + " art faces left when moving left") and ok
+		else:
+			ok = _check(false, name + " has an in-game art node") and ok
 	ok = _check(spawner.spawn_table.entries.size() == 13, "13 enemy entries") and ok
 	for entry in spawner.spawn_table.entries:
 		var key: String = entry.enemy.resource_path.get_file().get_basename()
