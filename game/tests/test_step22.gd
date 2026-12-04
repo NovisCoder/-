@@ -83,6 +83,14 @@ func _run() -> void:
 	rescue._physics_process(0.0)
 	_check(not paused and rescue.stage == rescue.Stage.ALLY and rescue._buttons.all(func(button): return button.visible),
 		"All three skills unlock on joining")
+	await process_frame
+	var timer_row: Control = scene.get_node("Hud/Root/TopCenter")
+	_check(timer_row.get_global_rect().position.y > root.size.y * 0.75,
+		"Timer row uses the bottom of the screen")
+	var skill_button := rescue._buttons[0] as Button
+	_check(skill_button.size.y >= 40.0
+		and not timer_row.get_global_rect().intersects(skill_button.get_global_rect()),
+		"Skill button is readable and separate from the bottom timer")
 	rescue._toggle(0)
 	_check(rescue.skill == rescue.Skill.BARK, "J enables bark")
 	rescue._toggle(1)
@@ -94,6 +102,13 @@ func _run() -> void:
 	_check(rescue.away_remaining == 4.0 and rescue.fetch_remaining == 20.0, "L starts fetch and 20-second cooldown")
 	rescue._follow(gm.parent, 4.0)
 	_check(rescue.dog.visible and rescue._gifts.size() == 1 and rescue.fetch_remaining == 16.0, "Frodo returns with one gift")
+	await process_frame
+	rescue._physics_process(0.0)
+	_check(paused and is_instance_valid(rescue.intro) and rescue.intro._chapter == "gift",
+		"Delivered gift uses a paused modal")
+	if is_instance_valid(rescue.intro):
+		rescue.intro._advance()
+	_check(not paused, "Confirming the gift resumes play")
 	quit(1 if failed else 0)
 
 

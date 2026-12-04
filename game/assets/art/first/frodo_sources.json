@@ -49,5 +49,11 @@
                                             "3cdb990a-a107-4199-a914-24e80ea21d34",
                                             "f9a36881-c7f6-429f-a3b6-28a4f4116fd3"
                                         ]
-                  }
+                  },
+    "frodo_gift_sheet":  {
+                             "generation_id":  "90e093ac-9b83-4bd4-83b5-0b0f305f0312",
+                             "reference_ids":  [
+                                                   "3cdb990a-a107-4199-a914-24e80ea21d34"
+                                               ]
+                         }
 }

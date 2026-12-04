@@ -25,7 +25,7 @@ var _bark := AudioStreamPlayer.new()
 var _coo := AudioStreamPlayer.new()
 
 
-func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro") -> void:
+func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dictionary = {}) -> void:
 	_chapter = chapter
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
@@ -61,13 +61,75 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro") -> void:
 			_beats = [
 				{"speaker": "프로도가 가족이 되었어요!", "text": "[b]J 짖어! 프로도[/b]  가까운 적을 살짝 밀어요.\n[b]K 물어! 프로도[/b]  적 한 마리를 물어요. J와 K는 하나만 켤 수 있어요.\n[b]L 가져와! 프로도[/b]  선물을 찾으러 가요. 20초마다 다시 사용할 수 있어요.", "voice": 3, "art": "frodo_happy"},
 			]
-	_build()
+	if _chapter == "gift":
+		_beats = [{"speaker": "프로도의 선물", "text": "", "voice": 0}]
+		_build_gift(gift)
+	else:
+		_build()
 	_gameplay = gameplay
 	_previous_mode = gameplay.process_mode
 	_gameplay.process_mode = Node.PROCESS_MODE_DISABLED
 	_open = true
 	get_tree().paused = true
+	if _chapter == "gift":
+		return
 	_show_beat()
+
+
+func _build_gift(gift: Dictionary) -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.13, 0.08, 0.12, 0.77)
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(515, 0)
+	card.theme = preload("res://assets/ui_theme.tres")
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#fff0d9")
+	style.border_color = Color("#e6a568")
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(18)
+	style.content_margin_top = 22
+	style.content_margin_bottom = 20
+	style.content_margin_left = 26
+	style.content_margin_right = 26
+	card.add_theme_stylebox_override("panel", style)
+	center.add_child(card)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 12)
+	card.add_child(stack)
+	_gift_label(stack, "프로도의 선물", 30, Color("#883e35"))
+	var pic := TextureRect.new()
+	var textures := preload("res://assets/art/game_art.gd")
+	pic.texture = textures.art_texture(gift.get("art", "frodo_ui_2"))
+	if not pic.texture:
+		pic.texture = textures.art_texture("frodo_ui_2")
+	pic.custom_minimum_size = Vector2(172, 156)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	stack.add_child(pic)
+	_gift_label(stack, gift.get("name", ""), 27, Color("#4d3030"))
+	_gift_label(stack, gift.get("effect", ""), 20, Color("#67433a"))
+	_next = Button.new()
+	_next.text = "확인   ·   Enter / Space"
+	_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_next.pressed.connect(_advance)
+	stack.add_child(_next)
+	_next.grab_focus()
+
+
+func _gift_label(stack: VBoxContainer, message: String, size: int, color: Color) -> void:
+	var label := Label.new()
+	label.text = message
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", PANEL_FONT)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	stack.add_child(label)
 
 
 func _build() -> void:
