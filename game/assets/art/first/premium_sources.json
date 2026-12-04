@@ -1,56 +1,80 @@
 [
-  {
-    "asset": "opening_morning",
-    "model": "seedream_v5_pro",
-    "job_id": "4890feed-154d-4036-99d4-80610e83b909",
-    "references": [
-      "3cdb990a-a107-4199-a914-24e80ea21d34",
-      "edcbe7a2-281b-4cc8-9e9c-6df93f909af1",
-      "b4ecf1d8-2126-4727-a729-9a05140071f9",
-      "2b622c28-217d-4114-b3ef-05f2c7724714"
-    ]
-  },
-  {
-    "asset": "opening_hands",
-    "model": "seedream_v5_pro",
-    "job_id": "245f726d-9cef-4a85-aa30-3ef720e03125",
-    "references": [
-      "3cdb990a-a107-4199-a914-24e80ea21d34"
-    ]
-  },
-  {
-    "asset": "opening_promise",
-    "model": "seedream_v5_pro",
-    "job_id": "fcb3689c-8271-4fcc-b772-2cd974a20f29",
-    "references": [
-      "3cdb990a-a107-4199-a914-24e80ea21d34",
-      "edcbe7a2-281b-4cc8-9e9c-6df93f909af1",
-      "b4ecf1d8-2126-4727-a729-9a05140071f9",
-      "2b622c28-217d-4114-b3ef-05f2c7724714"
-    ]
-  },
-  {
-    "asset": "storybook_ui",
-    "model": "seedream_v5_pro",
-    "job_id": "ce3560ef-1933-4516-a9d7-2d8a4ccbd2c6",
-    "references": [
-      "3cdb990a-a107-4199-a914-24e80ea21d34"
-    ]
-  },
-  {
-    "asset": "field_details",
-    "model": "seedream_v5_pro",
-    "job_id": "c69e87c1-b2e9-405c-a90a-cf097f1827da",
-    "references": [
-      "3cdb990a-a107-4199-a914-24e80ea21d34"
-    ]
-  },
-  {
-    "asset": "storybook_frame",
-    "model": "seedream_v5_pro",
-    "job_id": "018ef3a9-4446-4184-b0d8-047253a5c1db",
-    "references": [
-      "3cdb990a-a107-4199-a914-24e80ea21d34"
-    ]
-  }
+    {
+        "asset":  "opening_morning",
+        "model":  "seedream_v5_pro",
+        "job_id":  "4890feed-154d-4036-99d4-80610e83b909",
+        "references":  [
+                           "3cdb990a-a107-4199-a914-24e80ea21d34",
+                           "edcbe7a2-281b-4cc8-9e9c-6df93f909af1",
+                           "b4ecf1d8-2126-4727-a729-9a05140071f9",
+                           "2b622c28-217d-4114-b3ef-05f2c7724714"
+                       ]
+    },
+    {
+        "asset":  "opening_hands",
+        "model":  "seedream_v5_pro",
+        "job_id":  "245f726d-9cef-4a85-aa30-3ef720e03125",
+        "references":  [
+                           "3cdb990a-a107-4199-a914-24e80ea21d34"
+                       ]
+    },
+    {
+        "asset":  "opening_promise",
+        "model":  "seedream_v5_pro",
+        "job_id":  "fcb3689c-8271-4fcc-b772-2cd974a20f29",
+        "references":  [
+                           "3cdb990a-a107-4199-a914-24e80ea21d34",
+                           "edcbe7a2-281b-4cc8-9e9c-6df93f909af1",
+                           "b4ecf1d8-2126-4727-a729-9a05140071f9",
+                           "2b622c28-217d-4114-b3ef-05f2c7724714"
+                       ]
+    },
+    {
+        "asset":  "storybook_ui",
+        "model":  "seedream_v5_pro",
+        "job_id":  "ce3560ef-1933-4516-a9d7-2d8a4ccbd2c6",
+        "references":  [
+                           "3cdb990a-a107-4199-a914-24e80ea21d34"
+                       ]
+    },
+    {
+        "asset":  "field_details",
+        "model":  "seedream_v5_pro",
+        "job_id":  "c69e87c1-b2e9-405c-a90a-cf097f1827da",
+        "references":  [
+                           "3cdb990a-a107-4199-a914-24e80ea21d34"
+                       ]
+    },
+    {
+        "asset":  "storybook_frame",
+        "model":  "seedream_v5_pro",
+        "job_id":  "018ef3a9-4446-4184-b0d8-047253a5c1db",
+        "references":  [
+                           "3cdb990a-a107-4199-a914-24e80ea21d34"
+                       ]
+    },
+    {
+        "asset":  "opening_risk_handle",
+        "model":  "seedream_v5_pro",
+        "job_id":  "fd1d03ff-eaae-478f-aa48-e955b238fff7",
+        "references":  [
+                           "4890feed-154d-4036-99d4-80610e83b909"
+                       ]
+    },
+    {
+        "asset":  "opening_risk_sunbeam",
+        "model":  "seedream_v5_pro",
+        "job_id":  "5cfaaf1c-de1c-4c34-a462-be9b18be1178",
+        "references":  [
+                           "4890feed-154d-4036-99d4-80610e83b909"
+                       ]
+    },
+    {
+        "asset":  "opening_risk_cough",
+        "model":  "seedream_v5_pro",
+        "job_id":  "4d9df4f0-00ac-4a56-bed1-13efb5570ea9",
+        "references":  [
+                           "4890feed-154d-4036-99d4-80610e83b909"
+                       ]
+    }
 ]
