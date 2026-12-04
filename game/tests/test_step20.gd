@@ -84,7 +84,7 @@ func _run() -> void:
 	# ---- 기본 선택과 초점 ----
 	check("출발 버튼에 초점", lobby.get_node("%BeginButton").has_focus())
 	check("기본 선택: 아빠·아들 카드", lobby.get_node("%ParentCard0").button_pressed and lobby.get_node("%BabyCard0").button_pressed)
-	check("타이틀과 공용 4K 배경", lobby.get_node("Background").texture == load("res://assets/art/nursery_reference.jpg"))
+	check("동화풍 로비 전용 배경", lobby.get_node("Background").texture == load("res://assets/art/first/storybook_frame.jpg"))
 	check("기본 초상화 텍스처 적용", lobby.get_node("%ParentPortrait").has_art() and lobby.get_node("%BabyPortrait").has_art())
 	check("큰 초상화: 아빠·아들", lobby.get_node("%ParentPortrait").key == "dad" and lobby.get_node("%BabyPortrait").key == "son")
 

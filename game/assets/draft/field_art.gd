@@ -7,7 +7,7 @@ const Assets = preload("res://assets/art/game_art.gd")
 
 const INK := Color("#192f30")
 const CREAM := Color("#fff0cb")
-const SHADOW := Color(0.03, 0.09, 0.09, 0.48)
+const SHADOW := Color(0.23, 0.10, 0.17, 0.48)
 
 @export var kind: Kind
 @export var use_draft_art := true
@@ -120,6 +120,7 @@ func _draw() -> void:
 			if not _draw_sprite("%s%d_sprite" % [role, GameManager.baby_variant], 51.0):
 				_draw_baby()
 		Kind.ENEMY:
+			_draw_shadow(actor.data.radius * 0.85)
 			if not _draw_sprite(actor.data.resource_path.get_file().get_basename(), actor.data.radius * 2.6):
 				_draw_enemy(actor.data.shape, actor.data.radius, silhouette.color)
 		Kind.GEM:
@@ -161,7 +162,7 @@ func _draw_shadow(radius: float) -> void:
 func _draw_active_ring(radius: float) -> void:
 	if GameManager.current_target == actor:
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, INK, 4.0, true)
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color("#e7f7bf"), 1.9, true)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color("#ffe5a7"), 1.9, true)
 
 
 func _draw_eyes(y: float, separation: float) -> void:

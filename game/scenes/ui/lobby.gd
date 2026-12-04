@@ -54,15 +54,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---- 화면 구성 -----------------------------------------------------------------------------------
 func _build() -> void:
-	# 타이틀과 같은 승인 배경을 화면 비율에 맞춰 표시한다.
 	var background := TextureRect.new()
 	background.name = "Background"
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	background.texture = Assets.texture(Assets.BACKGROUND)
+	background.texture = preload("res://assets/art/game_art.gd").art_texture("storybook_frame", ".jpg")
+	if background.texture == null:
+		background.texture = Assets.texture(Assets.BACKGROUND)
 	add_child(background)
+	var shade := ColorRect.new()
+	shade.color = Color(0.18, 0.10, 0.16, 0.57)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if background.texture == null:
 		var hint := _label("배경 자리: " + Assets.file_name(Assets.BACKGROUND), 13, Color(0.55, 0.6, 0.57))
 		hint.name = "BackgroundHint"
@@ -83,10 +89,10 @@ func _build() -> void:
 	root_box.add_theme_constant_override("separation", 14)
 	add_child(root_box)
 
-	var heading := _label("누가 아기를 지켜 줄까요?", 38, Color(1, 0.86, 0.45), true)
+	var heading := _label("함께 떠날 가족을 골라요", 38, Color("#ffdfa0"), true)
 	heading.name = "Heading"
 	root_box.add_child(heading)
-	root_box.add_child(_label("부모와 아기를 한 명씩 골라 주세요. 선택은 모습과 호칭만 바꾸고, 능력은 같아요.", 17, Color(0.85, 0.9, 0.87)))
+	root_box.add_child(_label("부모와 아기를 한 명씩 골라 주세요. 외형에 따른 능력 차이는 없어요.", 17, Color("#fff0d8")))
 
 	var columns := HBoxContainer.new()
 	columns.name = "Columns"
@@ -122,7 +128,7 @@ func _build() -> void:
 	guide.text = "방향키·Tab 고르기 · Enter/Space 선택 · Esc 타이틀로     |     게임: 이동 WASD/방향키 · 공격 자동 · 교대 Q"
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide.add_theme_font_size_override("font_size", 15)
-	guide.add_theme_color_override("font_color", Color(0.7, 0.75, 0.72))
+	guide.add_theme_color_override("font_color", Color("#f7e6cd"))
 	_own(guide, "GuideLabel")
 	root_box.add_child(guide)
 
@@ -149,14 +155,14 @@ func _column(node_name: String, heading: String, portrait: PortraitSlot, name_la
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	box.add_child(_label(heading, 20, Color(0.85, 0.9, 0.87), true))
+	box.add_child(_label(heading, 20, Color("#fff0d8"), true))
 	portrait.custom_minimum_size = Vector2(204, 204)
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_own(portrait, node_name.replace("Panel", "Portrait"))
 	box.add_child(portrait)
 	name_label.add_theme_font_override("font", BOLD)
 	name_label.add_theme_font_size_override("font_size", 28)
-	name_label.add_theme_color_override("font_color", Color(1, 0.86, 0.45))
+	name_label.add_theme_color_override("font_color", Color("#ffdfa0"))
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_own(name_label, node_name.replace("Panel", "Name"))
 	box.add_child(name_label)

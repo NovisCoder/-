@@ -38,7 +38,7 @@ var _last_weapon_text := ""
 
 func _ready() -> void:
 	var badge := TextureRect.new()
-	badge.texture = preload("res://assets/art/game_art.gd").art_texture("ui_0")
+	badge.texture = preload("res://assets/art/game_art.gd").art_texture("storybook_ui_3")
 	badge.custom_minimum_size = Vector2(24, 24)
 	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
