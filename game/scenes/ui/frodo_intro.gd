@@ -72,10 +72,10 @@ func _build() -> void:
 	parchment.content_margin_bottom = 13
 	panel.add_theme_stylebox_override("panel", parchment)
 	canvas.add_child(panel)
-	panel.set_anchor(SIDE_LEFT, 0.085)
-	panel.set_anchor(SIDE_RIGHT, 0.915)
-	panel.set_anchor(SIDE_TOP, 0.73)
-	panel.set_anchor(SIDE_BOTTOM, 0.965)
+	panel.set_anchor(SIDE_LEFT, 0.085, true)
+	panel.set_anchor(SIDE_RIGHT, 0.915, true)
+	panel.set_anchor(SIDE_TOP, 0.73, true)
+	panel.set_anchor(SIDE_BOTTOM, 0.965, true)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 9)
 	panel.add_child(column)
@@ -105,10 +105,10 @@ func _portrait(canvas: Control, key: String, left: float, right: float) -> Textu
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(portrait)
-	portrait.set_anchor(SIDE_LEFT, left)
-	portrait.set_anchor(SIDE_RIGHT, right)
-	portrait.set_anchor(SIDE_TOP, 0.09)
-	portrait.set_anchor(SIDE_BOTTOM, 0.80)
+	portrait.set_anchor(SIDE_LEFT, left, true)
+	portrait.set_anchor(SIDE_RIGHT, right, true)
+	portrait.set_anchor(SIDE_TOP, 0.09, true)
+	portrait.set_anchor(SIDE_BOTTOM, 0.80, true)
 	return portrait
 
 

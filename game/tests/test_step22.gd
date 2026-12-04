@@ -38,6 +38,9 @@ func _run() -> void:
 	if not is_instance_valid(rescue.intro):
 		quit(1)
 		return
+	await process_frame
+	_check(rescue.intro._parent_picture.size.x > 200 and rescue.intro._baby_picture.size.x > 200
+		and rescue.intro._caption.size.x > 400, "Story portraits and dialogue have visible layout")
 	for i in range(6):
 		rescue.intro._advance()
 	_check(not paused and rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Story resumes play and enables rescue beacon")
