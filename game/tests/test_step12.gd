@@ -55,6 +55,9 @@ func _physics_process(_delta: float) -> bool:
 		7:
 			current_scene.get_node("%BeginButton").pressed.emit()
 		10:
+			var opening := current_scene.get_node("OpeningStory")
+			opening._show_prompt()
+			opening._finish()
 			current_scene.get_node("EnemySpawner").enabled = false
 			check("HUD 있음", current_scene.has_node("Hud"))
 			check("개발용 정보는 기본 숨김", not current_scene.get_node("DebugHud/Label").visible)
