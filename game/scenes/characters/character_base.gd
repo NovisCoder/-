@@ -149,6 +149,9 @@ func _update_auto_attack(delta: float) -> void:
 
 ## 범위 안에서 가장 가까운 적을 찾습니다. 없으면 null.
 func find_nearest_enemy(max_distance: float) -> Node2D:
+	var boss := get_tree().get_first_node_in_group("active_rescue_boss") as Enemy
+	if is_instance_valid(boss) and not boss.is_dying() and global_position.distance_to(boss.global_position) <= max_distance:
+		return boss
 	var nearest: Node2D = null
 	var nearest_distance := max_distance
 	for enemy in get_tree().get_nodes_in_group("enemies"):

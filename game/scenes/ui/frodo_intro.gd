@@ -18,6 +18,9 @@ var _next: Button
 var _parent_picture: TextureRect
 var _baby_picture: TextureRect
 var _guest: TextureRect
+var _clap_hands: Array[Panel] = []
+var _clap_phase := 0.0
+var _clapping := false
 var _pointing := Line2D.new()
 var _pointing_outline := Line2D.new()
 var _chapter := "intro"
@@ -47,15 +50,18 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 		"found":
 			_beats = [
 				{"speaker": "아기", "text": "아! 저어! [color=#9b5449]아기가 손가락으로 저 앞을 가리켜요.[/color]", "voice": 2},
-				{"speaker": parent_word, "text": "저기 있구나! 어서 가서 우리 멍멍이 구해주자, 아가야!", "voice": 1},
+				{"speaker": parent_word, "text": "저기 있구나! 어서 가서 우리 강아지를 구해주자, 아가야!", "voice": 1},
 				{"speaker": "수족구 바이러스", "text": "히히… 여기까지 찾아왔다고? [color=#9b5449]보스가 음흉한 미소를 지어요.[/color]", "voice": 3, "art": "hfmd_grin"},
-				{"speaker": "프로도", "text": "끼잉… [color=#9b5449]프로도가 눈썹과 꼬리를 축 늘어뜨리고 도움을 구하듯 바라봐요.[/color]", "voice": 3, "art": "frodo_waiting"},
+				{"speaker": "강아지", "text": "끼잉… [color=#9b5449]강아지가 눈썹과 꼬리를 축 늘어뜨리고 도움을 구하듯 바라봐요.[/color]", "voice": 3, "art": "frodo_waiting"},
 			]
 		"reunion":
 			_beats = [
-				{"speaker": parent_word, "text": "멍멍아! 어서 이리 와. 우리랑 같이 가자!", "voice": 1},
-				{"speaker": "아기", "text": "아우! 우아! [color=#9b5449]아기가 활짝 웃고 두 손을 뻗어 프로도를 반겨요.[/color]", "voice": 2},
-				{"speaker": "프로도", "text": "왈! 왈왈! [color=#9b5449]프로도가 활짝 웃으며 꼬리를 흔들어요.[/color]", "voice": 3, "sound": true, "art": "frodo_happy"},
+				{"speaker": parent_word, "text": "강아지야! 어서 이리 와. 우리랑 같이 가자!", "voice": 1},
+				{"speaker": "아기", "text": "아우! 우아! [color=#9b5449]아기가 활짝 웃고 두 손을 뻗어 강아지를 반겨요.[/color]", "voice": 2},
+				{"speaker": parent_word, "text": "그럼 앞으로 우리 강아지를 뭐라고 불러 줄까? 음… 프로도? 프로도가 좋겠다!", "voice": 1},
+				{"speaker": "아기", "text": "아우! 아아! [color=#9b5449]아기가 빵긋 웃으며 손뼉을 짝짝 쳐요.[/color]", "voice": 2, "clap": true},
+				{"speaker": "강아지", "text": "왈! 왈왈! [color=#9b5449]강아지가 활짝 웃으며 꼬리를 흔들어요.[/color]", "voice": 3, "sound": true, "art": "frodo_happy"},
+				{"speaker": "이야기", "text": "그렇게 강아지는 ‘프로도’라는 이름을 얻게 되었어요.", "voice": 3, "art": "frodo_happy"},
 			]
 		"skills":
 			_beats = [
@@ -160,6 +166,19 @@ func _build() -> void:
 		_baby_picture.add_child(line)
 		line.hide()
 	_baby_picture.resized.connect(_position_pointing)
+	for i in range(2):
+		var hand := Panel.new()
+		hand.size = Vector2(31, 24)
+		hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var paint := StyleBoxFlat.new()
+		paint.bg_color = [Color("#f3bc94"), Color("#955d47"), Color("#f4c5a5"), Color("#c98e64")][clampi(GameManager.baby_variant, 0, 3)]
+		paint.border_color = paint.bg_color.darkened(0.32)
+		paint.set_border_width_all(2)
+		paint.set_corner_radius_all(11)
+		hand.add_theme_stylebox_override("panel", paint)
+		_baby_picture.add_child(hand)
+		hand.hide()
+		_clap_hands.append(hand)
 	_guest = _portrait(canvas, "", 0.43, 0.90)
 	_guest.hide()
 	var panel := PanelContainer.new()
@@ -222,6 +241,12 @@ func _show_beat() -> void:
 	var art_key: String = beat.get("art", "")
 	_guest.visible = not art_key.is_empty()
 	_baby_picture.visible = art_key.is_empty()
+	_clapping = beat.get("clap", false)
+	_clap_phase = 0.0
+	for hand in _clap_hands:
+		hand.visible = _clapping
+	if _clapping:
+		_move_clap_hands(0.0)
 	var pointing := _chapter == "found" and _index == 0
 	_pointing.visible = pointing
 	_pointing_outline.visible = pointing
@@ -261,7 +286,20 @@ func _position_pointing() -> void:
 	_pointing.points = points
 
 
-func _process(_delta: float) -> void:
+func _move_clap_hands(delta: float) -> void:
+	_clap_phase += delta * 12.0
+	var center := _baby_picture.size * Vector2(0.50, 0.66)
+	var separation := 16.0 + absf(sin(_clap_phase)) * 31.0
+	for i in range(2):
+		var hand := _clap_hands[i]
+		var side := -1.0 if i == 0 else 1.0
+		hand.position = center + Vector2(separation * side, -absf(sin(_clap_phase)) * 7.0) - hand.size * 0.5
+		hand.rotation = side * -0.24
+
+
+func _process(delta: float) -> void:
+	if _clapping:
+		_move_clap_hands(delta)
 	if _open and not get_tree().paused:
 		get_tree().paused = true
 

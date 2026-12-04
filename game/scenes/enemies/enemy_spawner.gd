@@ -26,6 +26,7 @@ var debug_time_offset: float = 0.0
 var _timer: float = 0.0
 var _wave_timer: float = 0.0
 var _waves_done: int = 0
+var _boss_encounter := false
 
 
 func _ready() -> void:
@@ -47,9 +48,17 @@ func get_minutes() -> float:
 	return get_run_time() / 60.0
 
 
+func set_boss_encounter(active: bool) -> void:
+	_boss_encounter = active
+	_timer = current_interval()
+	if not active:
+		_wave_timer = maxf(_wave_timer, 12.0)
+
+
 func current_interval() -> float:
 	var t := spawn_table
-	return maxf(t.min_interval, t.base_interval * pow(t.interval_decay_per_minute, get_minutes()))
+	var interval := maxf(t.min_interval, t.base_interval * pow(t.interval_decay_per_minute, get_minutes()))
+	return maxf(2.5, interval * 2.8) if _boss_encounter else interval
 
 
 func current_max_enemies() -> int:
@@ -102,6 +111,8 @@ func _physics_process(delta: float) -> void:
 	if _timer <= 0.0:
 		_timer = current_interval()
 		spawn_one()
+	if _boss_encounter:
+		return
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_wave_timer = spawn_table.wave_interval

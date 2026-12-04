@@ -106,3 +106,13 @@ weight = 1.15
 [resource]
 script = ExtResource("5_37cxn")
 entries = Array[ExtResource("1_gg4tb")]([SubResource("Resource_cn76q"), SubResource("Resource_k54ti"), SubResource("Entry_pollen"), SubResource("Entry_dust"), SubResource("Entry_exhaust"), SubResource("Entry_soap"), SubResource("Entry_steam"), SubResource("Entry_syrup"), SubResource("Entry_marble"), SubResource("Entry_cart"), SubResource("Entry_balloon"), SubResource("Entry_noise"), SubResource("Resource_c8w1y")])
+
+base_interval = 1.25
+interval_decay_per_minute = 0.92
+min_interval = 0.48
+base_max_enemies = 34
+max_enemies_per_minute = 9
+max_enemies_cap = 145
+hp_growth_per_minute = 0.08
+wave_base_count = 9
+wave_count_growth = 2
