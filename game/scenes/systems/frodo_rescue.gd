@@ -26,6 +26,8 @@ var _boss_panel: Control
 var _boss_bar: ProgressBar
 var _boss_text: Label
 var _warning: Label
+var _alert: Label
+var _pending_gift := {}
 var _wander_offset := Vector2(40, 60)
 var _wander_left := 0.0
 var _wander_step := 0
@@ -68,11 +70,11 @@ func _start_intro() -> void:
 	_open_scene("intro", _start_rescue)
 
 
-func _open_scene(chapter: String, done: Callable) -> void:
+func _open_scene(chapter: String, done: Callable, gift: Dictionary = {}) -> void:
 	intro = preload("res://scenes/ui/frodo_intro.gd").new()
 	intro.finished.connect(done, CONNECT_ONE_SHOT)
 	add_child(intro)
-	intro.begin(_whistle.stream, _main, chapter)
+	intro.begin(_whistle.stream, _main, chapter, gift)
 
 
 func _start_rescue() -> void:
@@ -93,6 +95,7 @@ func _physics_process(delta: float) -> void:
 		_interface.hide()
 		_boss_panel.hide()
 		_warning.hide()
+		_alert.hide()
 		return
 	if stage == Stage.WAITING and not is_instance_valid(intro):
 		_on_level(GameManager.level)
@@ -128,6 +131,11 @@ func _physics_process(delta: float) -> void:
 		_open_scene("skills", _join)
 		return
 	elif stage == Stage.ALLY:
+		if not _pending_gift.is_empty() and not is_instance_valid(intro):
+			var gift := _pending_gift
+			_pending_gift = {}
+			_open_scene("gift", _gift_seen, gift)
+			return
 		_follow(target, delta)
 	_update_ui(target)
 	if stage != Stage.WAITING:
@@ -239,24 +247,34 @@ func _nearest(point: Vector2, radius: float) -> Enemy:
 func _deliver_gift() -> void:
 	var roll := randf()
 	var gift := ""
+	var art := "frodo_ui_2"
 	var baby := GameManager.baby as CharacterBase
 	if roll < 0.24 and is_instance_valid(baby):
 		baby.heal_fraction(0.24)
 		_rattle.play()
+		art = "frodo_gift_0"
 		gift = "딸랑이 · 기분이 좋아져 최대 체력의 24% 회복"
 	elif roll < 0.42 and is_instance_valid(baby):
 		baby.add_stat("attack_damage", 2.0)
+		art = "frodo_gift_1"
 		gift = "아빠 핸드폰 · 신이 나서 아기 공격력 +2"
 	elif roll < 0.57 and is_instance_valid(baby):
 		baby.multiply_stat("damage_taken_multiplier", 0.95)
+		art = "frodo_gift_2"
 		gift = "폭신한 무릎 보호대 · 받는 피해 5% 감소"
 	elif roll < 0.68 and is_instance_valid(baby):
 		baby.multiply_stat("move_speed", 1.05)
+		art = "frodo_gift_3"
 		gift = "삑삑이 신발 · 아기 이동 속도 +5%"
 	else:
 		gift = GIFTS[randi_range(0, GIFTS.size() - 1)]
 	_gifts.append(gift)
-	_notice("프로도의 선물 · " + gift, 4.0)
+	var parts := gift.split(" · ", false, 1)
+	_pending_gift = {"name": parts[0], "effect": parts[1] if parts.size() > 1 else "꾸미기 선물 · 전투 능력치 변화 없음", "art": art}
+
+
+func _gift_seen() -> void:
+	_notice("프로도의 선물을 받았어요!", 2.6)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -297,12 +315,12 @@ func _build_ui() -> void:
 	layer.layer = 4
 	add_child(layer)
 	_interface = CenterContainer.new()
+	layer.add_child(_interface)
 	_interface.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_interface.offset_top = -105
-	_interface.offset_bottom = -13
+	_interface.offset_top = -122
+	_interface.offset_bottom = -49
 	_interface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interface.theme = preload("res://assets/ui_theme.tres")
-	layer.add_child(_interface)
 	var column := VBoxContainer.new()
 	_interface.add_child(column)
 	_status = Label.new()
@@ -317,13 +335,29 @@ func _build_ui() -> void:
 	for i in range(3):
 		var button := Button.new()
 		button.icon = Art.art_texture("frodo_ui_%d" % i)
-		button.add_theme_constant_override("icon_max_width", 26)
+		button.add_theme_constant_override("icon_max_width", 35)
+		button.add_theme_font_size_override("font_size", 17)
+		button.custom_minimum_size = Vector2(180, 42)
+		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_toggle.bind(i))
 		row.add_child(button)
 		_buttons.append(button)
 	_interface.hide()
 	_build_boss_hud(layer)
+	_alert = Label.new()
+	_alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_alert.add_theme_font_override("font", preload("res://assets/fonts/NanumGothic-Bold.ttf"))
+	_alert.add_theme_font_size_override("font_size", 34)
+	_alert.add_theme_color_override("font_color", Color("#fff3d3"))
+	_alert.add_theme_color_override("font_outline_color", Color("#632c33"))
+	_alert.add_theme_constant_override("outline_size", 12)
+	_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_alert)
+	_alert.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_alert.offset_top = 151
+	_alert.offset_bottom = 209
+	_alert.hide()
 
 
 func _build_boss_hud(layer: CanvasLayer) -> void:
@@ -383,12 +417,17 @@ func _update_ui(target: Node2D) -> void:
 		basic = "프로도 · 선물 %d개" % _gifts.size()
 	elif stage == Stage.FIGHT and is_instance_valid(boss):
 		basic = "프로도를 지켜 주세요!"
-	_status.text = _message if _message_timer > 0.0 else basic
+	_status.text = basic
+	_alert.visible = _message_timer > 0.0 and not _warning.visible
+	_alert.text = _message
 	for i in _buttons.size():
 		var button := _buttons[i]
 		button.visible = stage == Stage.ALLY
 		var active := fetch_enabled if i == 2 else int(skill) == i + 1
-		button.modulate = Color(1.0, 1.0, 0.73) if active else Color(1.0, 1.0, 1.0, 0.52)
+		button.set_pressed_no_signal(active)
+		button.modulate = Color.WHITE
+		var color := Color("#472a20") if active else Color("#38252c")
+		button.add_theme_color_override("font_color", color)
 		button.text = ["J  짖어! 프로도", "K  물어! 프로도", "L  가져와! 프로도"][i]
 		if i == 2 and fetch_remaining > 0.0:
 			button.text += "  %d초" % ceili(fetch_remaining)
