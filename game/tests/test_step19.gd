@@ -13,6 +13,7 @@ func _initialize() -> void:
 func _verify() -> void:
 	var scene: Node = load("res://scenes/main/main.tscn").instantiate()
 	scene.get_node("EnemySpawner").enabled = false
+	scene.frodo_intro_enabled = false
 	root.add_child(scene)
 	current_scene = scene
 	var g = root.get_node("GameManager")

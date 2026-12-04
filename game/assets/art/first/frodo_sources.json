@@ -1,1 +1,32 @@
-{"frodo":{"generation_id":"c86ed34b-1c43-4b56-a110-86076a0eaff8","reference_ids":["3cdb990a-a107-4199-a914-24e80ea21d34"]},"frodo_waiting":{"generation_id":"12dc7a7b-92ce-4df6-a5ec-f8e9abbd3895","reference_ids":["3cdb990a-a107-4199-a914-24e80ea21d34"]},"hfmd_boss":{"generation_id":"f9a36881-c7f6-429f-a3b6-28a4f4116fd3","reference_ids":["3cdb990a-a107-4199-a914-24e80ea21d34"]},"frodo_ui":{"generation_id":"e3f47831-9120-49a9-8d85-445cfc1d8aaa","reference_ids":["3cdb990a-a107-4199-a914-24e80ea21d34"]}}
+{
+    "frodo":  {
+                  "generation_id":  "c86ed34b-1c43-4b56-a110-86076a0eaff8",
+                  "reference_ids":  [
+                                        "3cdb990a-a107-4199-a914-24e80ea21d34"
+                                    ]
+              },
+    "frodo_waiting":  {
+                          "generation_id":  "12dc7a7b-92ce-4df6-a5ec-f8e9abbd3895",
+                          "reference_ids":  [
+                                                "3cdb990a-a107-4199-a914-24e80ea21d34"
+                                            ]
+                      },
+    "hfmd_boss":  {
+                      "generation_id":  "f9a36881-c7f6-429f-a3b6-28a4f4116fd3",
+                      "reference_ids":  [
+                                            "3cdb990a-a107-4199-a914-24e80ea21d34"
+                                        ]
+                  },
+    "frodo_ui":  {
+                     "generation_id":  "e3f47831-9120-49a9-8d85-445cfc1d8aaa",
+                     "reference_ids":  [
+                                           "3cdb990a-a107-4199-a914-24e80ea21d34"
+                                       ]
+                 },
+    "frodo_story":  {
+                        "generation_id":  "33e2f2e2-94c2-4751-ad37-a6a82c6db130",
+                        "reference_ids":  [
+                                              "3cdb990a-a107-4199-a914-24e80ea21d34"
+                                          ]
+                    }
+}

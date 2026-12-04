@@ -16,10 +16,31 @@ func _run() -> void:
 	current_scene = scene
 	var rescue = scene.get_node("FrodoRescue")
 	var gm = root.get_node("GameManager")
-	rescue._on_level(5)
-	_check(rescue.stage == rescue.Stage.WAITING, "No rescue before Lv 6")
-	rescue._on_level(6)
-	_check(rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Rescue starts with Frodo art")
+	var xp = scene.get_node("ExperienceSystem")
+	var popup = scene.get_node("LevelUpUI")
+	for expected in range(2, 7):
+		xp.add_xp(xp.xp_needed())
+		await process_frame
+		await process_frame
+		_check(popup.is_open and not is_instance_valid(rescue.intro), "Growth card owns pause, Lv %d" % expected)
+		(popup.get_node("%ParentCards").get_child(0) as Button).button_pressed = true
+		if popup.get_node("%BabySection").visible:
+			(popup.get_node("%BabyCards").get_child(0) as Button).button_pressed = true
+		popup.get_node("%ConfirmButton").pressed.emit()
+		await process_frame
+		if expected < 6:
+			_check(not is_instance_valid(rescue.intro), "No story before Lv 6")
+	for retry in range(12):
+		if is_instance_valid(rescue.intro):
+			break
+		await process_frame
+	_check(is_instance_valid(rescue.intro) and paused and rescue.stage == rescue.Stage.WAITING, "Story opens after Lv 6 card confirmation")
+	if not is_instance_valid(rescue.intro):
+		quit(1)
+		return
+	for i in range(6):
+		rescue.intro._advance()
+	_check(not paused and rescue.stage == rescue.Stage.TRAPPED and rescue.dog.texture != null, "Story resumes play and enables rescue beacon")
 	gm.parent.global_position = rescue.rescue_point
 	rescue._physics_process(0.0)
 	_check(is_instance_valid(rescue.boss) and rescue.boss.data.max_hp >= 200.0, "Boss spawns at rescue site")

@@ -58,6 +58,10 @@ func check(name: String, ok: bool) -> void:
 	if not ok: fails += 1
 
 func _physics_process(_delta: float) -> bool:
+	if current_scene:
+		var rescue := current_scene.get_node_or_null("FrodoRescue")
+		if rescue:
+			rescue.intro_enabled = false
 	frame += 1
 	root.get_node("GameManager").transition_effect_time = 0.0  # 전환 연출은 test_step15 에서 따로 점검
 	if current_scene and current_scene.get_node_or_null("GriefPopup"): current_scene.get_node("GriefPopup").enabled = false

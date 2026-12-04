@@ -5,6 +5,7 @@ extends Node2D
 
 ## 게임 오버 후 결과 화면으로 넘어가기까지 기다리는 시간 (초)
 @export var result_delay: float = 2.5
+@export var frodo_intro_enabled := true
 
 ## 타이틀에서 고른 값에 따른 임시 색깔 (나중에 그림으로 바꿀 자리)
 const PARENT_COLORS := {
@@ -29,6 +30,7 @@ func _ready() -> void:
 	GameManager.start_run(parent, baby)
 	var rescue := preload("res://scenes/systems/frodo_rescue.gd").new()
 	rescue.name = "FrodoRescue"
+	rescue.intro_enabled = frodo_intro_enabled
 	add_child(rescue)
 
 

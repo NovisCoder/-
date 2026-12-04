@@ -49,6 +49,10 @@ func check(name: String, ok: bool) -> void:
 func near(a: float, b: float, tol: float) -> bool: return absf(a - b) <= tol
 
 func _physics_process(_delta: float) -> bool:
+	if current_scene:
+		var rescue := current_scene.get_node_or_null("FrodoRescue")
+		if rescue:
+			rescue.intro_enabled = false
 	frame += 1
 	root.get_node("GameManager").transition_effect_time = 0.0  # 전환 연출은 test_step15 에서 따로 점검
 	if current_scene and current_scene.get_node_or_null("GriefPopup"): current_scene.get_node("GriefPopup").enabled = false
@@ -89,6 +93,7 @@ func _physics_process(_delta: float) -> bool:
 			for i in 5: sp().debug_skip_minute()
 		130:
 			check("10분: 게임 속도 최대 1.4", near(gm().pace, 1.4, 0.01))
+			check("10분: 적 속도는 1.06으로 제한", near(gm().enemy_pace, 1.06, 0.01))
 			for i in 10: sp().debug_skip_minute()
 		132:
 			check("20분: 그래도 최대 1.4", near(gm().pace, 1.4, 0.001))

@@ -68,6 +68,7 @@ var last_result: Dictionary = {}
 
 ## 지금 게임 속도 배율. 적과 플레이어 이동 속도에 곱합니다. (생성기가 매 프레임 계산해 알려 줌)
 var pace: float = 1.0
+var enemy_pace := 0.6
 ## 플레이어 최저 이동 속도 = 지금 가장 빠른 적 속도 × 여유 배율. 속도 카드를 안 골라도 적보다 빠르게.
 var min_player_speed: float = 0.0
 
