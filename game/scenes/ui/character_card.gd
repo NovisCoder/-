@@ -55,11 +55,12 @@ func _ready() -> void:
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
 	name_label.add_theme_font_size_override("font_size", 22)
+	name_label.add_theme_color_override("font_color", Color("#3f2725"))
 	blurb_label.add_theme_font_size_override("font_size", 14)
-	blurb_label.add_theme_color_override("font_color", Color(0.78, 0.82, 0.8))
+	blurb_label.add_theme_color_override("font_color", Color("#624137"))
 	mark_label.text = "✓ 선택됨"
 	mark_label.add_theme_font_size_override("font_size", 14)
-	mark_label.add_theme_color_override("font_color", Color(1, 0.86, 0.45))
+	mark_label.add_theme_color_override("font_color", Color("#783a2c"))
 	for label in [name_label, blurb_label, mark_label]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texts.add_child(label)

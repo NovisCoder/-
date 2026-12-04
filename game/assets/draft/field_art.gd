@@ -17,16 +17,57 @@ const SHADOW := Color(0.03, 0.09, 0.09, 0.48)
 
 var last_color := Color.TRANSPARENT
 var last_active := false
+var _stride := 0.0
+var _movement := 0.0
+var _facing := 1.0
+var _direction := Vector2.DOWN
+var _hurt := 0.0
+var _attack := 0.0
 
 
 func _ready() -> void:
 	visible = use_draft_art
 	if use_draft_art:
 		silhouette.self_modulate.a = 0.0
-	set_process(use_draft_art and (kind == Kind.PARENT or kind == Kind.BABY))
+	set_process(use_draft_art and kind in [Kind.PARENT, Kind.BABY, Kind.ENEMY])
+	if kind in [Kind.PARENT, Kind.BABY]:
+		actor.attacked.connect(_on_attack)
+	if kind in [Kind.PARENT, Kind.BABY, Kind.ENEMY]:
+		actor.damaged.connect(_on_hit)
 
 
-func _process(_delta: float) -> void:
+func _on_attack(direction: Vector2) -> void:
+	_direction = direction
+	_attack = 0.18
+	queue_redraw()
+
+
+func _on_hit(amount: float) -> void:
+	if amount > 0.0:
+		_hurt = 0.19
+		queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if kind == Kind.ENEMY and _hurt <= 0.0:
+		return
+	var reacting := _hurt > 0.0 or _attack > 0.0
+	_hurt = maxf(0.0, _hurt - delta)
+	_attack = maxf(0.0, _attack - delta)
+	if kind in [Kind.PARENT, Kind.BABY]:
+		var velocity: Vector2 = actor.velocity
+		var was_moving := _movement > 0.0
+		_movement = move_toward(_movement, clampf(velocity.length() / 130.0, 0.0, 1.0), delta * 10.0)
+		if velocity.length_squared() > 20.0:
+			_direction = velocity.normalized()
+			if absf(velocity.x) > 10.0:
+				_facing = signf(velocity.x)
+		if _hurt < 0.12:
+			_stride += delta * lerpf(10.0, 25.0, _movement)
+		if was_moving or _movement > 0.0:
+			queue_redraw()
+	if reacting:
+		queue_redraw()
 	var active := GameManager.current_target == actor
 	if active != last_active or silhouette.color != last_color:
 		last_active = active
@@ -40,7 +81,41 @@ func _draw_sprite(key: String, size: float) -> bool:
 		return false
 	var source := texture.get_size()
 	var drawn := source * (size / maxf(source.x, source.y))
-	draw_texture_rect(texture, Rect2(drawn * -0.5, drawn), false)
+	var tint := Color.WHITE
+	var shudder := Vector2.ZERO
+	if _hurt > 0.0:
+		var impact := _hurt / 0.19
+		shudder.x = sin(impact * 43.0) * impact * 4.0
+		tint = Color(1.0 + impact * 0.65, 1.0 - impact * 0.32, 1.0 - impact * 0.32)
+		draw_arc(Vector2.ZERO, size * (0.37 + (1.0 - impact) * 0.21), 0, TAU, 20,
+			Color(1.0, 0.84, 0.56, impact * 0.9), 2.4, true)
+	if kind in [Kind.PARENT, Kind.BABY]:
+		var bob := absf(sin(_stride)) * _movement * 3.4
+		var recoil := -_direction * (_attack * 26.0)
+		draw_set_transform(shudder + recoil + Vector2(0.0, -bob),
+			_direction.x * (_movement * 0.09 + _attack * 0.55), Vector2(_facing, 1.0))
+		var base := drawn * -0.5
+		var torso := 0.68
+		draw_texture_rect_region(texture, Rect2(base, Vector2(drawn.x, drawn.y * torso)),
+			Rect2(Vector2.ZERO, Vector2(source.x, source.y * torso)), tint)
+		for leg in range(2):
+			var side := float(leg) * 0.5
+			var step := sin(_stride + PI * leg) * _movement
+			var foot := base + Vector2(drawn.x * side, drawn.y * torso)
+			draw_texture_rect_region(texture, Rect2(foot + Vector2(step * 1.4, step * 3.0),
+				Vector2(drawn.x * 0.5, drawn.y * (1.0 - torso))),
+				Rect2(Vector2(source.x * side, source.y * torso),
+				Vector2(source.x * 0.5, source.y * (1.0 - torso))), tint)
+		if _hurt > 0.0 or _attack > 0.0:
+			var face := Vector2(0.0, -drawn.y * 0.31)
+			var eye := drawn.x * 0.07
+			var mood := -2.5 if _hurt > 0.0 else 2.5
+			draw_line(face + Vector2(-eye - 3, -1), face + Vector2(-eye + 2, mood), Color("#513139"), 1.5, true)
+			draw_line(face + Vector2(eye + 3, -1), face + Vector2(eye - 2, mood), Color("#513139"), 1.5, true)
+	else:
+		draw_set_transform(shudder)
+		draw_texture_rect(texture, Rect2(drawn * -0.5, drawn), false, tint)
+	draw_set_transform(Vector2.ZERO)
 	return true
 
 
@@ -50,13 +125,13 @@ func _draw() -> void:
 			var role := "dad" if GameManager.parent_type == GameManager.ParentType.DAD else "mom"
 			_draw_shadow(18)
 			_draw_active_ring(22)
-			if not _draw_sprite("%s%d_sprite" % [role, GameManager.parent_variant], 52.0):
+			if not _draw_sprite("%s%d_sprite" % [role, GameManager.parent_variant], 68.0):
 				_draw_parent()
 		Kind.BABY:
 			var role := "son" if GameManager.baby_gender == GameManager.BabyGender.SON else "daughter"
 			_draw_shadow(12)
 			_draw_active_ring(16)
-			if not _draw_sprite("%s%d_sprite" % [role, GameManager.baby_variant], 39.0):
+			if not _draw_sprite("%s%d_sprite" % [role, GameManager.baby_variant], 51.0):
 				_draw_baby()
 		Kind.ENEMY:
 			if not _draw_sprite(actor.data.resource_path.get_file().get_basename(), actor.data.radius * 2.6):

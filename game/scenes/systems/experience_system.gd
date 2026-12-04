@@ -7,6 +7,7 @@ extends Node
 ## 경험치나 레벨이 바뀔 때 (HUD 용)
 signal xp_changed(xp: int, xp_needed: int, level: int)
 signal leveled_up(new_level: int)
+signal xp_collected(amount: int)
 
 @export var config: BalanceConfig
 @export var gem_scene: PackedScene
@@ -41,6 +42,7 @@ func drop_gem(world_position: Vector2, amount: int) -> void:
 func add_xp(amount: int) -> void:
 	if GameManager.state == GameManager.State.GAME_OVER:
 		return
+	xp_collected.emit(amount)
 	xp += amount
 	while xp >= xp_needed():
 		xp -= xp_needed()

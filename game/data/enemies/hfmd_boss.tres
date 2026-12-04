@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/resource_types/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "수족구 바이러스"
+max_hp = 220.0
+move_speed = 81.0
+contact_damage = 26.0
+xp_reward = 12
+radius = 33.0
+color = Color(0.92, 0.39, 0.52, 1)
+shape = 0
+attack_type = 1
+projectile_damage = 18.0
+fire_interval = 1.55
+fire_range = 265.0
+keep_distance = 110.0
+projectile_speed = 210.0
