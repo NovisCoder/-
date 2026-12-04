@@ -364,20 +364,22 @@ func _build_boss_hud(layer: CanvasLayer) -> void:
 	var panel := VBoxContainer.new()
 	layer.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	panel.offset_left = -255
-	panel.offset_right = 255
-	panel.offset_top = 76
+	panel.offset_left = -215
+	panel.offset_right = 215
+	panel.offset_top = 13
 	panel.add_theme_constant_override("separation", 4)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_panel = panel
+	get_viewport().size_changed.connect(_position_boss_hud)
+	_position_boss_hud()
 	_boss_text = Label.new()
 	_boss_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_text.add_theme_font_size_override("font_size", 24)
+	_boss_text.add_theme_font_size_override("font_size", 20)
 	_boss_text.add_theme_color_override("font_outline_color", Color("#4e2228"))
 	_boss_text.add_theme_constant_override("outline_size", 8)
 	panel.add_child(_boss_text)
 	_boss_bar = ProgressBar.new()
-	_boss_bar.custom_minimum_size.y = 19
+	_boss_bar.custom_minimum_size.y = 12
 	_boss_bar.show_percentage = false
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("#54242c")
@@ -402,6 +404,12 @@ func _build_boss_hud(layer: CanvasLayer) -> void:
 	_warning.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_boss_panel.hide()
 	_warning.hide()
+
+
+func _position_boss_hud() -> void:
+	var width := get_viewport_rect().size.x
+	# On very narrow windows put the bar under the health panel instead of over it.
+	_boss_panel.offset_top = 13.0 if width >= 1140.0 else 141.0
 
 
 func _update_ui(target: Node2D) -> void:

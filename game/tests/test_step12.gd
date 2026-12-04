@@ -52,9 +52,13 @@ func _physics_process(_delta: float) -> bool:
 		5:
 			check("기록 없음: 타이틀 안내 문구", current_scene.get_node("%RecordLabel").text.contains("아직 기록이 없어요"))
 			current_scene.get_node("%StartButton").pressed.emit()
+			current_scene.get_node("OpeningStory")._show_prompt()
 		7:
 			current_scene.get_node("%BeginButton").pressed.emit()
 		10:
+			var opening := current_scene.get_node("OpeningStory")
+			opening._show_prompt()
+			opening._finish()
 			current_scene.get_node("EnemySpawner").enabled = false
 			check("HUD 있음", current_scene.has_node("Hud"))
 			check("개발용 정보는 기본 숨김", not current_scene.get_node("DebugHud/Label").visible)

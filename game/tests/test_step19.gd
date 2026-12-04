@@ -31,6 +31,9 @@ func _verify() -> void:
 		xp.debug_level_up()
 		await process_frame
 		await process_frame
+		_check(popup._parent_face.texture is AtlasTexture and popup._baby_face.texture is AtlasTexture
+			and popup._parent_header.text.contains("아빠의 스킬")
+			and popup._baby_header.text.contains("아기의 스킬"), "Skill headings identify both portraits")
 		var baby_choices: bool = popup.get_node("%BabySection").visible
 		_check(popup.is_open and popup.get_node("%ParentSection").visible
 			and baby_choices == (expected in [2, 4, 6]), "Parent and baby choice cadence at Lv %d" % expected)

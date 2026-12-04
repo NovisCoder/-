@@ -301,6 +301,7 @@ func _set_appearance(is_parent: bool, variant: int) -> void:
 
 
 func _on_begin() -> void:
+	GameManager.play_opening_next_run = true
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 
