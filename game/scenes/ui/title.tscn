@@ -81,7 +81,7 @@ theme_override_constants/separation = 10
 [node name="TitleLogo" type="TextureRect" parent="Center/VBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(560, 170)
+custom_minimum_size = Vector2(640, 194)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
@@ -105,8 +105,8 @@ horizontal_alignment = 1
 
 [node name="Tagline" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.9, 0.7, 1)
-theme_override_colors/font_shadow_color = Color(0.22, 0.11, 0.08, 0.6)
+theme_override_colors/font_color = Color(0.45, 0.26, 0.15, 1)
+theme_override_colors/font_shadow_color = Color(1, 0.95, 0.85, 0.55)
 theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 0
 theme_override_constants/shadow_outline_size = 5

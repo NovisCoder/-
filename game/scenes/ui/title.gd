@@ -45,9 +45,9 @@ func _show_logo_if_ready() -> void:
 	%TitleLogo.texture = load(LOGO_PATH)
 	%TitleLogo.show()
 	# 제목 글자는 접근성·테스트용으로 남기고 화면에서만 숨김
-	%TitleLabel.self_modulate.a = 0.0
-	%TitleLabel.custom_minimum_size.y = 0
 	%TitleLabel.hide()
+	# 로고에 우산 장식이 들어 있으므로 따로 둔 방패 엠블럼은 숨김
+	$Center/VBox/Emblem.hide()
 
 
 func _refresh_record_line() -> void:
