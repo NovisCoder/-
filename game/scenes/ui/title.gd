@@ -46,7 +46,8 @@ func _show_logo_if_ready() -> void:
 	%TitleLogo.show()
 	# 제목 글자는 접근성·테스트용으로 남기고 화면에서만 숨김
 	%TitleLabel.hide()
-	# 로고에 우산 장식이 들어 있으므로 따로 둔 방패 엠블럼은 숨김
+	# 로고에 우산 장식과 "Protect the Baby" 리본이 들어 있으므로 따로 둔 영문 줄·방패 엠블럼은 숨김
+	$Center/VBox/Tagline.hide()
 	$Center/VBox/Emblem.hide()
 
 

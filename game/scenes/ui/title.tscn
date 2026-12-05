@@ -81,7 +81,7 @@ theme_override_constants/separation = 10
 [node name="TitleLogo" type="TextureRect" parent="Center/VBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(640, 194)
+custom_minimum_size = Vector2(620, 275)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
