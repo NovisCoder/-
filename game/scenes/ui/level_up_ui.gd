@@ -148,23 +148,23 @@ func _fill_cards(box: Container, cards: Array[UpgradeData]) -> ButtonGroup:
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 클릭은 카드(버튼)가 받도록
 		content.add_theme_constant_override("separation", 8)
 		var step := ("%d단계" % data.tier) if data.tier > 0 else "완료"
-		var head_color := Color("#f6d0b7")
+		var head_color := Color("#754737")
 		if data.effect == UpgradeData.Effect.WEAPON:
 			step = "새 무기!" if data.tier == 1 else "무기 Lv %d" % data.tier
-			head_color = Color(1.0, 0.8, 0.45) if data.tier == 1 else Color(0.7, 0.85, 1.0)
+			head_color = Color("#754737") if data.tier == 1 else Color("#355967")
 		var head := "%s · %s" % [UpgradeData.branch_name(data.branch), step]
 		if data.has_meta("head"):  # 유산 카드는 머리글을 따로 가짐
 			head = data.get_meta("head")
-			head_color = Color(1.0, 0.8, 0.45)
+			head_color = Color("#754737")
 		content.add_child(_card_label(head, 15, head_color, false))
-		content.add_child(_card_label(data.title, 23, Color(1, 0.95, 0.8), true))
-		content.add_child(_card_label(data.description, 16, Color("#fff0df"), false))
+		content.add_child(_card_label(data.title, 23, Color("#462c33"), true))
+		content.add_child(_card_label(data.description, 16, Color("#523b40"), false))
 		var artwork := TextureRect.new()
 		artwork.texture = preload("res://assets/art/game_art.gd").art_texture("storybook_ui_%d" % posmod(data.branch, 4))
 		artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		artwork.modulate.a = 0.65
+		artwork.modulate.a = 0.86
 		artwork.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		artwork.offset_left = -38
 		artwork.offset_right = -8

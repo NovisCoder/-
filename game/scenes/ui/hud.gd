@@ -7,10 +7,10 @@ extends CanvasLayer
 ## - 아래: 부모·아기가 가진 무기와 레벨
 ## - 부모가 쓰러지는 순간: "이제 아기가 스스로를 지킬 차례!"
 
-const PARENT_COLOR := Color(0.35, 0.62, 1.0)
-const BABY_COLOR := Color(1.0, 0.8, 0.3)
-const DANGER_COLOR := Color(1.0, 0.35, 0.3)
-const XP_COLOR := Color(0.45, 0.9, 1.0)
+const PARENT_COLOR := Color("#86bbc2")
+const BABY_COLOR := Color("#efb582")
+const DANGER_COLOR := Color("#ec8d87")
+const XP_COLOR := Color("#efcf94")
 
 @onready var xp_bar: ProgressBar = %XpBar
 @onready var main_name: Label = %MainName
@@ -34,9 +34,29 @@ var _zone_label := Label.new()
 var _main_fill: StyleBoxFlat
 var _sub_fill: StyleBoxFlat
 var _last_weapon_text := ""
+const LOBBY_ASSETS = preload("res://scenes/ui/lobby_assets.gd")
+var _parent_portrait: Texture2D
+var _baby_portrait: Texture2D
+var _main_portrait := TextureRect.new()
+var _sub_portrait := TextureRect.new()
 
 
 func _ready() -> void:
+	var parent_role := "mom" if GameManager.parent_type == GameManager.ParentType.MOM else "dad"
+	var baby_role := "daughter" if GameManager.baby_gender == GameManager.BabyGender.DAUGHTER else "son"
+	_parent_portrait = LOBBY_ASSETS.texture(LOBBY_ASSETS.portrait_path(LOBBY_ASSETS.appearance_key(parent_role, GameManager.parent_variant)))
+	_baby_portrait = LOBBY_ASSETS.texture(LOBBY_ASSETS.portrait_path(LOBBY_ASSETS.appearance_key(baby_role, GameManager.baby_variant)))
+	for portrait in [_main_portrait, _sub_portrait]:
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	$Root.add_child(_main_portrait)
+	_main_portrait.position = Vector2(14, 19)
+	_main_portrait.size = Vector2(62, 78)
+	_sub_portrait.custom_minimum_size = Vector2(24, 24)
+	var sub_row := sub_name.get_parent()
+	sub_row.add_child(_sub_portrait)
+	sub_row.move_child(_sub_portrait, 0)
 	var badge := TextureRect.new()
 	badge.texture = preload("res://assets/art/game_art.gd").art_texture("storybook_ui_3")
 	badge.custom_minimum_size = Vector2(24, 24)
@@ -46,7 +66,7 @@ func _ready() -> void:
 	zone_row.add_child(badge)
 	zone_row.add_child(_zone_label)
 	_zone_label.add_theme_font_size_override("font_size", 15)
-	_zone_label.add_theme_color_override("font_color", Color("#fff2cf"))
+	_zone_label.add_theme_color_override("font_color", Color("#583930"))
 	level_label.get_parent().add_child(zone_row)
 	_main_fill = _style_bar(main_bar, PARENT_COLOR, 6)
 	_sub_fill = _style_bar(sub_bar, BABY_COLOR, 4)
@@ -59,7 +79,7 @@ func _ready() -> void:
 ## 막대 모양 꾸미기: 어두운 바탕 + 색 채움
 func _style_bar(bar: ProgressBar, color: Color, radius: int) -> StyleBoxFlat:
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.55)
+	bg.bg_color = Color("#af948b")
 	bg.set_corner_radius_all(radius)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color
@@ -89,6 +109,11 @@ func _process(_delta: float) -> void:
 	var parent_main: bool = GameManager.controlled == parent or (GameManager.controlled == null and not alone)
 	var main: CharacterBase = parent if parent_main else baby
 	var sub: CharacterBase = baby if parent_main else parent
+	var main_art := _parent_portrait if parent_main else _baby_portrait
+	if _main_portrait.texture != main_art:
+		_main_portrait.texture = main_art
+		_sub_portrait.texture = _baby_portrait if parent_main else _parent_portrait
+	_sub_portrait.modulate.a = 0.48 if not parent_alive else 1.0
 
 	if parent_main:
 		main_name.text = parent_word

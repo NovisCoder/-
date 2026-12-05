@@ -94,8 +94,8 @@ func _build_gift(gift: Dictionary) -> void:
 	card.custom_minimum_size = Vector2(515, 0)
 	card.theme = preload("res://assets/ui_theme.tres")
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#fff0d9")
-	style.border_color = Color("#e6a568")
+	style.bg_color = Color("#fff5e6")
+	style.border_color = Color("#b98369")
 	style.set_border_width_all(4)
 	style.set_corner_radius_all(18)
 	style.content_margin_top = 22
@@ -183,8 +183,8 @@ func _build() -> void:
 	_guest.hide()
 	var panel := PanelContainer.new()
 	var parchment := StyleBoxFlat.new()
-	parchment.bg_color = Color("#fff0d9")
-	parchment.border_color = Color("#a9604b")
+	parchment.bg_color = Color("#fff5e6")
+	parchment.border_color = Color("#b98369")
 	parchment.set_border_width_all(3)
 	parchment.set_corner_radius_all(18)
 	parchment.content_margin_left = 25

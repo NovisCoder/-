@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://assets/draft/title_garden.gd" id="11_garden"]
 [ext_resource type="Texture2D" path="res://assets/art/nursery_reference.jpg" id="12_nursery"]
 
+[ext_resource type="Texture2D" path="res://assets/art/first/storybook_ui_1.png" id="13_shield"]
+
 [node name="Title" type="Control"]
 theme = ExtResource("9_theme")
 layout_mode = 3
@@ -37,13 +39,27 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
+[node name="TitlePaper" type="Panel" parent="Center"]
+custom_minimum_size = Vector2(590, 480)
+layout_mode = 2
+mouse_filter = 2
+
 [node name="VBox" type="VBoxContainer" parent="Center"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
+[node name="FamilyEmblem" type="TextureRect" parent="Center/VBox"]
+custom_minimum_size = Vector2(62, 62)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("13_shield")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="TitleLabel" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.88, 0.62, 1)
+theme_override_colors/font_color = Color(0.27, 0.15, 0.18, 1)
 theme_override_fonts/font = ExtResource("2_bold")
 theme_override_font_sizes/font_size = 64
 text = "아기를 지켜라"
@@ -51,17 +67,16 @@ horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.9, 0.87, 1)
+theme_override_colors/font_color = Color(0.34, 0.24, 0.23, 1)
 theme_override_constants/line_spacing = 8
 theme_override_font_sizes/font_size = 20
-text = "부모는 아이를 지키는 우산입니다.
-그리고 아기도 생각보다 강해요."
+text = "부모는 아이를 지키는 우산입니다.\n그리고 아기도 생각보다 강해요."
 horizontal_alignment = 1
 
 [node name="RecordLabel" type="Label" parent="Center/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
+theme_override_colors/font_color = Color(0.48, 0.27, 0.16, 1)
 theme_override_font_sizes/font_size = 17
 text = "아직 기록이 없어요."
 horizontal_alignment = 1
@@ -81,9 +96,9 @@ text = "시작하기"
 
 [node name="HelpLabel" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.91, 0.78, 1)
+theme_override_colors/font_color = Color(0.34, 0.24, 0.23, 1)
 theme_override_font_sizes/font_size = 16
-text = "시작하면 부모와 아기를 고르는 화면으로 가요.\n이동: WASD / 방향키 · 공격: 자동 · 교대: Q"
+text = "오프닝을 본 뒤 부모와 아기를 골라요.\n이동: WASD / 방향키 · 공격: 자동 · 교대: Q"
 horizontal_alignment = 1
 
 [node name="DisplaySettingsButton" type="Button" parent="Center/VBox"]

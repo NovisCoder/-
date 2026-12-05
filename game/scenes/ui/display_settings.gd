@@ -20,6 +20,7 @@ func _ready() -> void:
 	min_size = Vector2i(340, 180)
 	var fields := VBoxContainer.new()
 	fields.add_theme_constant_override("separation", 8)
+	note.add_theme_color_override("font_color", Color("#523b40"))
 	add_child(fields)
 
 	mode_choice.add_item("창 모드")
@@ -46,6 +47,7 @@ func _ready() -> void:
 func _add_field(container: VBoxContainer, label_text: String, field: OptionButton) -> void:
 	var label := Label.new()
 	label.text = label_text
+	label.add_theme_color_override("font_color", Color("#462c33"))
 	container.add_child(label)
 	container.add_child(field)
 
