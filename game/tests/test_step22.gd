@@ -66,6 +66,9 @@ func _run() -> void:
 		and ResourceLoader.exists("res://assets/art/first/influenza_boss.png"), "Rescue boss uses the influenza name and dedicated art")
 	_check(paused and rescue.stage == rescue.Stage.FOUND, "Discovery stops play and turns the beacon off")
 	var discovery = rescue.intro
+	_check(ResourceLoader.exists("res://assets/art/first/boss_story_flu_warning.jpg")
+		and ResourceLoader.exists(discovery._backdrop_path) and discovery._backdrop_path.ends_with("flu_encounter.jpg"),
+		"Influenza warning and encounter artwork are both available")
 	for i in range(4):
 		discovery._advance()
 	rescue._physics_process(0.0)

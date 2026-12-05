@@ -57,12 +57,17 @@ func run() -> void:
 		game.level = entry.level
 		bosses._physics_process(0.0)
 		check(paused and bosses.phase == bosses.Phase.GUIDE, "%s opens the warning dialogue" % entry.name)
+		var warning_art: String = bosses._dialogue._backdrop_path
+		check(ResourceLoader.exists(warning_art) and bosses._dialogue._beats.size() == 3, "Boss warning has its own background and three lines")
 		await advance(bosses._dialogue)
 		bosses._physics_process(0.0)
 		check(bosses._hud.visible, "%s provides direction and distance" % entry.name)
 		game.current_target.global_position = bosses.marker
 		bosses._physics_process(0.0)
 		check(paused and bosses.phase == bosses.Phase.FIGHT and not bosses._hud.visible, "Approaching opens encounter dialogue")
+		var encounter_art: String = bosses._dialogue._backdrop_path
+		check(ResourceLoader.exists(encounter_art) and encounter_art != warning_art
+			and bosses._dialogue._beats[1].art == entry.art, "Encounter changes the scene and introduces the correct boss")
 		await advance(bosses._dialogue)
 		check(is_instance_valid(bosses.boss) and bosses.boss.data.display_name == entry.name, "Dialogue completion spawns the correct boss")
 		check(bosses.boss.data.get_meta("art_key") == entry.art

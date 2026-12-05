@@ -21,12 +21,19 @@ var _guest: TextureRect
 var _pointing := Line2D.new()
 var _pointing_outline := Line2D.new()
 var _chapter := "intro"
+var _backdrop_path := BACKDROP
 var _bark := AudioStreamPlayer.new()
 var _coo := AudioStreamPlayer.new()
 
 
-func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dictionary = {}, custom_beats: Array[Dictionary] = []) -> void:
+func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dictionary = {}, custom_beats: Array[Dictionary] = [], backdrop_path := "") -> void:
 	_chapter = chapter
+	if not backdrop_path.is_empty():
+		_backdrop_path = backdrop_path
+	elif chapter == "intro":
+		_backdrop_path = "res://assets/art/first/boss_story_flu_warning.jpg"
+	elif chapter == "found":
+		_backdrop_path = "res://assets/art/first/boss_story_flu_encounter.jpg"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
 	_bark.stream = bark_clip
@@ -39,7 +46,7 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 		{"speaker": "어딘가에서", "text": "…멍!  멍!", "voice": 0, "sound": true},
 		{"speaker": "아기", "text": "으… 아부?  [color=#9b5449]아기가 고개를 갸웃하고 이쪽저쪽을 살펴봐요.[/color]", "voice": 2},
 		{"speaker": parent_word, "text": "왜 그래, 아가야? 어디서 무슨 소리가 들려?", "voice": 1},
-		{"speaker": "어딘가에서", "text": "멍!  멍멍…  [color=#9b5449]이번에는 부모에게도 작은 짖음이 들려요.[/color]", "voice": 0, "sound": true},
+		{"speaker": "어딘가에서", "text": "멍!  멍멍…  [color=#9b5449]이번에는 부모에게도 작은 짖음이 들려요. 문틈에선 차가운 바람이 불어와요.[/color]", "voice": 0, "sound": true},
 		{"speaker": parent_word, "text": "강아지가 도움이 필요한가 봐. 아가야, 같이 가서 구해 줄까?", "voice": 1},
 		{"speaker": "아기", "text": "아우! 아아!  [color=#9b5449]아기가 활짝 웃으며 짖는 소리가 들린 쪽을 가리켜요.[/color]", "voice": 2},
 	]
@@ -49,8 +56,8 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 		"found":
 			_beats = [
 				{"speaker": "아기", "text": "아! 저어! [color=#9b5449]아기가 손가락으로 저 앞을 가리켜요.[/color]", "voice": 2},
-				{"speaker": parent_word, "text": "저기 있구나! 어서 가서 우리 강아지를 구해주자, 아가야!", "voice": 1},
-				{"speaker": "독감 바이러스", "text": "히히… 여기까지 찾아왔다고? [color=#9b5449]보스가 음흉한 미소를 지어요.[/color]", "voice": 3, "art": "influenza_boss"},
+				{"speaker": parent_word, "text": "저기 숨어 있었구나. 얼음 기운을 피해서 강아지에게 길을 열어 주자!", "voice": 1},
+				{"speaker": "독감 바이러스", "text": "어서 와. 내 차가운 바람을 지나갈 수 있을까? [color=#9b5449]독감 바이러스가 차갑게 웃어요.[/color]", "voice": 3, "art": "influenza_boss"},
 				{"speaker": "강아지", "text": "끼잉… [color=#9b5449]강아지가 눈썹과 꼬리를 축 늘어뜨리고 도움을 구하듯 바라봐요.[/color]", "voice": 3, "art": "frodo_waiting"},
 			]
 		"reunion":
@@ -147,7 +154,9 @@ func _build() -> void:
 	canvas.add_child(sky)
 	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var art := TextureRect.new()
-	art.texture = Assets.texture(BACKDROP)
+	art.texture = Assets.texture(_backdrop_path)
+	if art.texture == null:
+		art.texture = Assets.texture(BACKDROP)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	canvas.add_child(art)
@@ -245,7 +254,7 @@ func _show_beat() -> void:
 	elif voice == 2 and not beat.get("silent", false):
 		_coo.pitch_scale = 1.2 if _index == _beats.size() - 1 else 0.92
 		_coo.play()
-	_next.text = ({"intro": "찾으러 가기", "found": "구출하기", "reunion": "프로도와 함께", "skills": "게임 계속"}.get(_chapter, "계속") if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
+	_next.text = ({"intro": "찾으러 가기", "found": "구출하기", "boss_warning": "표시 따라가기", "boss_encounter": "전투 시작", "reunion": "프로도와 함께", "skills": "게임 계속"}.get(_chapter, "계속") if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
 
 
 func _position_pointing() -> void:

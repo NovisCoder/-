@@ -4,22 +4,22 @@ extends Node2D
 const STORY := preload("res://scenes/ui/frodo_intro.gd")
 const FRODO := preload("res://scenes/systems/frodo_rescue.gd")
 const THEME := preload("res://assets/ui_theme.tres")
-const ART := preload("res://assets/art/game_art.gd")
+const BOSS_STORY := preload("res://scenes/ui/boss_story.gd")
 const ENCOUNTERS := [
-	{"level": 9, "base": "dust", "art": "malaria_boss", "name": "말라리아 모기", "clue": "놀이터 구석에서 윙윙 소리가 들려. 프로도와 살펴보자.",
-	 "meet": "말라리아 모기다! 날개를 펴면 옆으로 비켜 보자, 아가야.", "hp": 295, "speed": 52, "color": Color("#c68648"),
+	{"level": 9, "base": "dust", "art": "malaria_boss", "name": "말라리아 모기",
+	 "hp": 295, "speed": 52, "color": Color("#c68648"),
 	 "loot": [["폭신한 목줄", "짖음 범위 +16", "bark_range", 16.0], ["말랑한 고무뼈", "물기 피해 +15%", "bite", 0.15], ["첫 산책 하네스", "프로도 이동 속도 +22", "speed", 22.0]]},
-	{"level": 12, "base": "pollen", "art": "hfmd_encounter_boss", "name": "수족구 바이러스", "clue": "모래밭 너머에 동그란 그림자가 숨어 있어. 가까이 가 볼까?",
-	 "meet": "수족구 바이러스가 길을 막았어. 돌진하는 쪽을 보고 옆으로 피하자!", "hp": 365, "speed": 63, "color": Color("#de8d67"),
+	{"level": 12, "base": "pollen", "art": "hfmd_encounter_boss", "name": "수족구 바이러스",
+	 "hp": 365, "speed": 63, "color": Color("#de8d67"),
 	 "loot": [["소풍 간식 주머니", "선물 재사용 시간 −2초", "fetch", 2.0], ["민들레 방울 목걸이", "짖음 밀치기 +24", "bark_force", 24.0], ["노란 산책 조끼", "프로도 이동 속도 +26", "speed", 26.0]]},
-	{"level": 15, "base": "cigarette_smoke", "art": "tobacco_boss", "name": "담배 연기", "clue": "저 멀리 보랏빛 연기가 피어오르고 있어. 바람이 부는 쪽을 따라가 보자.",
-	 "meet": "담배 연기가 길을 막았어. 연기 덩어리가 오면 넓게 돌아가자.", "hp": 445, "speed": 68, "color": Color("#91718b"),
+	{"level": 15, "base": "cigarette_smoke", "art": "tobacco_boss", "name": "담배 연기",
+	 "hp": 445, "speed": 68, "color": Color("#91718b"),
 	 "loot": [["별무늬 터그 장난감", "물기 피해 +20%", "bite", 0.20], ["삑삑이 공", "짖음 범위 +20", "bark_range", 20.0], ["방울 리드줄", "선물 재사용 시간 −3초", "fetch", 3.0]]},
-	{"level": 18, "base": "smog_cloud", "art": "rsv_boss", "name": "RSV 바이러스", "clue": "길 건너에서 푸른 솜털이 둥둥 떠올라. 어디서 오는지 알아보자.",
-	 "meet": "RSV 바이러스다! 안개 속에서도 움직이는 방향을 잘 보자.", "hp": 535, "speed": 68, "color": Color("#6aaeb7"),
+	{"level": 18, "base": "smog_cloud", "art": "rsv_boss", "name": "RSV 바이러스",
+	 "hp": 535, "speed": 68, "color": Color("#6aaeb7"),
 	 "loot": [["튼튼한 노즈워크 매트", "선물 재사용 시간 −4초", "fetch", 4.0], ["달빛 방울 목걸이", "짖음 밀치기 +36", "bark_force", 36.0], ["구름무늬 씹기 장난감", "물기 피해 +25%", "bite", 0.25]]},
-	{"level": 21, "base": "cart", "art": "pneumonia_boss", "name": "폐렴 바이러스", "clue": "저 앞에 자줏빛 먹구름이 낮게 깔렸어. 프로도, 우리와 같이 가자.",
-	 "meet": "폐렴 바이러스가 앞으로 다가와! 프로도와 함께 움직이며 빈틈을 찾자.", "hp": 650, "speed": 104, "color": Color("#8774bb"),
+	{"level": 21, "base": "cart", "art": "pneumonia_boss", "name": "폐렴 바이러스",
+	 "hp": 650, "speed": 104, "color": Color("#8774bb"),
 	 "loot": [["별빛 산책 하네스", "프로도 이동 속도 +38", "speed", 38.0], ["용감한 코기 터그", "물기 피해 +35%", "bite", 0.35], ["멀리 울리는 인식표", "짖음 범위 +28", "bark_range", 28.0]]},
 ]
 
@@ -88,13 +88,13 @@ func _physics_process(delta: float) -> void:
 			if _frodo.stage == FRODO.Stage.ALLY and GameManager.is_parent_active() and not GameManager.is_transitioning and GameManager.level >= event.level:
 				marker = target.global_position + Vector2(-570 if target.global_position.x > 0 else 570, -330 if target.global_position.y > 0 else 330)
 				phase = Phase.GUIDE
-				_story(event.clue)
+				_story(event, "warning")
 		Phase.GUIDE:
 			var offset: Vector2 = marker - target.global_position
 			if offset.length() < 245.0:
 				_hud.hide()
 				phase = Phase.FIGHT
-				_story(event.meet, event.art, _spawn.bind(event))
+				_story(event, "encounter", _spawn.bind(event))
 			else:
 				var arrows := ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
 				var direction := posmod(roundi(offset.angle() / (PI / 4.0)), arrows.size())
@@ -113,20 +113,14 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-func _story(line: String, guest := "", after := Callable()) -> void:
+func _story(event: Dictionary, phase_key: String, after := Callable()) -> void:
 	var parent := "엄마" if GameManager.parent_type == GameManager.ParentType.MOM else "아빠"
-	var beats: Array[Dictionary] = [
-		{"speaker": "아기", "text": "아우! [color=#9b5449]아기가 저쪽을 바라봐요.[/color]", "voice": 2},
-		{"speaker": parent, "text": line, "voice": 1},
-	]
-	if not guest.is_empty():
-		beats.append({"speaker": ENCOUNTERS[next_boss].name, "text": "이 길은 쉽게 못 지나갈걸!", "voice": 3, "art": guest})
+	var beats := BOSS_STORY.make_beats(event.art, event.name, parent, phase_key)
 	_dialogue = STORY.new()
 	if after.is_valid():
 		_dialogue.finished.connect(after, CONNECT_ONE_SHOT)
 	add_child(_dialogue)
-	_dialogue.begin(null, _arena, "boss", {}, beats)
-
+	_dialogue.begin(null, _arena, "boss_" + phase_key, {}, beats, BOSS_STORY.backdrop(event.art, phase_key))
 
 func _spawn(event: Dictionary) -> void:
 	var seed := load("res://data/enemies/%s.tres" % event.base) as EnemyData
