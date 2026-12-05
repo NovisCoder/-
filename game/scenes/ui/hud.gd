@@ -58,7 +58,7 @@ func _ready() -> void:
 	sub_row.add_child(_sub_portrait)
 	sub_row.move_child(_sub_portrait, 0)
 	var badge := TextureRect.new()
-	badge.texture = preload("res://assets/art/game_art.gd").art_texture("storybook_ui_3")
+	badge.texture = preload("res://assets/art/game_art.gd").art_texture("watercolor_paw")
 	badge.custom_minimum_size = Vector2(24, 24)
 	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -79,7 +79,9 @@ func _ready() -> void:
 ## 막대 모양 꾸미기: 어두운 바탕 + 색 채움
 func _style_bar(bar: ProgressBar, color: Color, radius: int) -> StyleBoxFlat:
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#af948b")
+	bg.bg_color = Color(0.54, 0.39, 0.37, 0.29)
+	bg.border_color = Color(0.40, 0.26, 0.25, 0.56)
+	bg.set_border_width_all(1)
 	bg.set_corner_radius_all(radius)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color

@@ -182,15 +182,13 @@ func _build() -> void:
 	_guest = _portrait(canvas, "", 0.43, 0.90)
 	_guest.hide()
 	var panel := PanelContainer.new()
-	var parchment := StyleBoxFlat.new()
-	parchment.bg_color = Color(1.0, 0.96, 0.90, 0.88)
-	parchment.border_color = Color("#b98369")
-	parchment.set_border_width_all(3)
-	parchment.set_corner_radius_all(18)
-	parchment.content_margin_left = 25
-	parchment.content_margin_right = 25
-	parchment.content_margin_top = 17
-	parchment.content_margin_bottom = 13
+	var parchment := StyleBoxTexture.new()
+	parchment.texture = preload("res://assets/art/first/watercolor_action_ribbon.png")
+	parchment.modulate_color = Color(1.0, 0.98, 0.94, 0.96)
+	parchment.content_margin_left = 38
+	parchment.content_margin_right = 38
+	parchment.content_margin_top = 26
+	parchment.content_margin_bottom = 23
 	panel.add_theme_stylebox_override("panel", parchment)
 	canvas.add_child(panel)
 	panel.set_anchor(SIDE_LEFT, 0.085, true)

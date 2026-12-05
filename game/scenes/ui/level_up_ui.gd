@@ -13,6 +13,14 @@ var is_open: bool = false
 ## 지금 유산 모드로 열려 있는가
 var is_inherit: bool = false
 
+const BRANCH_ART := {
+	UpgradeData.Branch.HEALTH: "watercolor_heart",
+	UpgradeData.Branch.ATTACK: "watercolor_star",
+	UpgradeData.Branch.DEFENSE: "watercolor_shield",
+	UpgradeData.Branch.GUARD: "watercolor_paw",
+	UpgradeData.Branch.SPEED: "storybook_ui_2",
+}
+
 const BOLD_FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
 
 @onready var title_label: Label = %TitleLabel
@@ -146,7 +154,7 @@ func _fill_cards(box: Container, cards: Array[UpgradeData]) -> ButtonGroup:
 		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 클릭은 카드(버튼)가 받도록
-		content.add_theme_constant_override("separation", 8)
+		content.add_theme_constant_override("separation", 5)
 		var step := ("%d단계" % data.tier) if data.tier > 0 else "완료"
 		var head_color := Color("#754737")
 		if data.effect == UpgradeData.Effect.WEAPON:
@@ -156,21 +164,17 @@ func _fill_cards(box: Container, cards: Array[UpgradeData]) -> ButtonGroup:
 		if data.has_meta("head"):  # 유산 카드는 머리글을 따로 가짐
 			head = data.get_meta("head")
 			head_color = Color("#754737")
-		content.add_child(_card_label(head, 15, head_color, false))
-		content.add_child(_card_label(data.title, 23, Color("#462c33"), true))
-		content.add_child(_card_label(data.description, 16, Color("#523b40"), false))
 		var artwork := TextureRect.new()
-		artwork.texture = preload("res://assets/art/game_art.gd").art_texture("storybook_ui_%d" % posmod(data.branch, 4))
+		artwork.texture = preload("res://assets/art/game_art.gd").art_texture(BRANCH_ART[data.branch])
+		artwork.custom_minimum_size = Vector2(36, 36)
+		artwork.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		artwork.modulate.a = 0.86
-		artwork.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		artwork.offset_left = -38
-		artwork.offset_right = -8
-		artwork.offset_top = 8
-		artwork.offset_bottom = 38
-		card.add_child(artwork)
+		content.add_child(artwork)
+		content.add_child(_card_label(head, 15, head_color, false))
+		content.add_child(_card_label(data.title, 22, Color("#462c33"), true))
+		content.add_child(_card_label(data.description, 16, Color("#523b40"), false))
 		card.add_child(content)
 		box.add_child(card)
 	return group

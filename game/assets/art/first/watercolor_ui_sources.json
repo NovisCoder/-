@@ -1,0 +1,26 @@
+[
+  {
+    "asset": "watercolor_status_wash",
+    "model": "seedream_v5_pro",
+    "job_id": "4a961cf6-02f6-46d0-ab1f-3ab7fd6fd38d",
+    "references": [
+      "ce3560ef-1933-4516-a9d7-2d8a4ccbd2c6"
+    ]
+  },
+  {
+    "asset": "watercolor_icons",
+    "model": "seedream_v5_pro",
+    "job_id": "e2ea5897-db61-4207-b830-737f3f822e95",
+    "references": [
+      "ce3560ef-1933-4516-a9d7-2d8a4ccbd2c6"
+    ]
+  },
+  {
+    "asset": "watercolor_action_ribbon",
+    "model": "seedream_v5_pro",
+    "job_id": "22edc852-7d22-4767-89be-922929a189b0",
+    "references": [
+      "ce3560ef-1933-4516-a9d7-2d8a4ccbd2c6"
+    ]
+  }
+]
