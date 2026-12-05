@@ -85,6 +85,9 @@ func _physics_process(delta: float) -> void:
 	var event: Dictionary = ENCOUNTERS[next_boss]
 	match phase:
 		Phase.WAITING:
+			var upgrades := _arena.get_node_or_null("UpgradeManager")
+			if upgrades and upgrades.is_choosing():
+				return  # 보스 경고 대화도 스킬 선택을 마친 뒤에
 			if _frodo.stage == FRODO.Stage.ALLY and GameManager.is_parent_active() and not GameManager.is_transitioning and GameManager.level >= event.level:
 				marker = target.global_position + Vector2(-570 if target.global_position.x > 0 else 570, -330 if target.global_position.y > 0 else 330)
 				phase = Phase.GUIDE

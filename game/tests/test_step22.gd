@@ -20,6 +20,10 @@ func _run() -> void:
 	var popup = scene.get_node("LevelUpUI")
 	for expected in range(2, 7):
 		xp.add_xp(xp.xp_needed())
+		if expected == 6:
+			# 실제 플레이의 경쟁 상황: 레벨업 창이 한 박자 늦게 열리기 전에 프로도 물리 처리가 먼저 돎
+			rescue._physics_process(0.016)
+			_check(not is_instance_valid(rescue.intro), "Story waits while the Lv 6 card is still pending")
 		await process_frame
 		await process_frame
 		_check(popup.is_open and not is_instance_valid(rescue.intro), "Growth card owns pause, Lv %d" % expected)

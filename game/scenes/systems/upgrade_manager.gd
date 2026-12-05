@@ -94,6 +94,16 @@ func request_choice(new_level: int) -> void:
 		call_deferred("_open_next")
 
 
+## 성장 선택(레벨업·유산·슬픔 알림)이 열려 있거나 열릴 차례인가?
+## 이야기 이벤트(프로도·보스)는 이 값이 false 가 된 뒤에 시작해서 선택 창과 겹치지 않게 합니다.
+func is_choosing() -> bool:
+	if level_up_ui and level_up_ui.is_open:
+		return true
+	if grief_popup and grief_popup.is_showing:
+		return true
+	return _inherit_pending or not _pending_levels.is_empty()
+
+
 func _parent_due(lv: int) -> bool:
 	return lv % config.parent_choice_every == 0
 

@@ -100,7 +100,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if stage == Stage.WAITING and not is_instance_valid(intro):
 		_on_level(GameManager.level)
-		if intro_pending and not GameManager.is_transitioning:
+		# 레벨업 스킬 선택을 마친 뒤에 이야기를 시작 (선택 창과 첫 대화가 겹치지 않게)
+		var upgrades := _main.get_node_or_null("UpgradeManager")
+		if intro_pending and not GameManager.is_transitioning and not (upgrades and upgrades.is_choosing()):
 			_start_intro()
 			return
 	_clock += delta
