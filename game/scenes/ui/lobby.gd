@@ -84,15 +84,19 @@ func _build() -> void:
 	root_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_box.offset_left = 40
 	root_box.offset_right = -40
-	root_box.offset_top = 26
+	root_box.offset_top = 20
 	root_box.offset_bottom = -22
-	root_box.add_theme_constant_override("separation", 14)
+	root_box.add_theme_constant_override("separation", 10)
 	add_child(root_box)
 
-	var heading := _label("함께 떠날 가족을 골라요", 38, Color("#ffdfa0"), true)
+	var heading := _label("우리 아기를 세상으로부터 지켜주세요", 38, Color("#ffdfa0"), true)
 	heading.name = "Heading"
 	root_box.add_child(heading)
-	root_box.add_child(_label("부모와 아기를 한 명씩 골라 주세요. 외형에 따른 능력 차이는 없어요.", 17, Color("#fff0d8")))
+	var introduction := VBoxContainer.new()
+	introduction.add_theme_constant_override("separation", 5)
+	introduction.add_child(_label("부모와 아기를 한 명씩 골라 주세요. 외형에 따른 능력 차이는 없어요.", 19, Color("#fff0d8")))
+	introduction.add_child(_label("어떤 가족과 함께 외출해볼까요?", 27, Color("#ffdfa0"), true))
+	root_box.add_child(introduction)
 
 	var columns := HBoxContainer.new()
 	columns.name = "Columns"

@@ -27,7 +27,7 @@ var _index := 0
 var _elapsed := 0.0
 var _reading_paused := false
 var _pause_button: Button
-var _focal := Vector2(0.50, 0.48)
+var _zoom_material: ShaderMaterial
 var _montage: Control
 var _picture: TextureRect
 var _caption: Label
@@ -69,7 +69,10 @@ func _build() -> void:
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_montage.add_child(_picture)
 	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_picture.resized.connect(_center_picture)
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_zoom_material = ShaderMaterial.new()
+	_zoom_material.shader = preload("res://scenes/ui/opening_zoom.gdshader")
+	_picture.material = _zoom_material
 
 	var footer := CenterContainer.new()
 	_montage.add_child(footer)
@@ -150,9 +153,6 @@ func _make_label(value: String, size: int) -> Label:
 	return label
 
 
-func _center_picture() -> void:
-	_picture.pivot_offset = _picture.size * _focal
-
 
 func _show_shot() -> void:
 	if _index >= SHOTS.size():
@@ -160,13 +160,12 @@ func _show_shot() -> void:
 		return
 	_elapsed = 0.0
 	var shot: Array = SHOTS[_index]
-	_focal = shot[4] if shot.size() > 4 else Vector2(0.50, 0.48)
+	_zoom_material.set_shader_parameter("focus_uv", shot[4] if shot.size() > 4 else Vector2(0.50, 0.48))
 	var path := "res://assets/art/first/opening_%s.jpg" % shot[0]
 	_picture.texture = load(path) if ResourceLoader.exists(path) else null
-	_picture.scale = Vector2.ONE
+	_zoom_material.set_shader_parameter("zoom", 1.0)
 	_picture.modulate.a = 0.0
 	_caption.text = shot[2]
-	_center_picture()
 
 
 func _process(delta: float) -> void:
@@ -179,7 +178,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var shot: Array = SHOTS[_index]
 	var duration: float = shot[1]
-	_picture.scale = Vector2.ONE * lerpf(1.0, float(shot[3]), clampf(_elapsed / duration, 0.0, 1.0))
+	_zoom_material.set_shader_parameter("zoom", lerpf(1.0, float(shot[3]), clampf(_elapsed / duration, 0.0, 1.0)))
 	_picture.modulate.a = clampf(minf(_elapsed / 0.72, (duration - _elapsed) / 0.60), 0.0, 1.0)
 	if _elapsed >= duration:
 		_next_shot()
