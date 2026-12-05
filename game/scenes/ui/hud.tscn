@@ -4,17 +4,16 @@
 [ext_resource type="Theme" path="res://assets/ui_theme.tres" id="2_theme"]
 [ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="3_bold"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_display_card"]
-bg_color = Color(0.05, 0.11, 0.1, 0.86)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.37, 0.48, 0.39, 0.9)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_left = 10
-corner_radius_bottom_right = 10
+[ext_resource type="Texture2D" path="res://assets/art/first/watercolor_status_wash.png" id="4_wash"]
+[ext_resource type="Texture2D" path="res://assets/art/first/watercolor_action_ribbon.png" id="5_ribbon"]
+
+[sub_resource type="StyleBoxTexture" id="StatusPaint"]
+texture = ExtResource("4_wash")
+modulate_color = Color(1, 0.99, 0.97, 0.93)
+
+[sub_resource type="StyleBoxTexture" id="ActionPaint"]
+texture = ExtResource("5_ribbon")
+modulate_color = Color(1, 0.99, 0.97, 0.91)
 
 [node name="Hud" type="CanvasLayer"]
 layer = 5
@@ -33,10 +32,10 @@ theme = ExtResource("2_theme")
 [node name="HealthBackground" type="Panel" parent="Root"]
 offset_left = 8.0
 offset_top = 12.0
-offset_right = 346.0
+offset_right = 338.0
 offset_bottom = 130.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_display_card")
+theme_override_styles/panel = SubResource("StatusPaint")
 
 [node name="TimeBackground" type="Panel" parent="Root"]
 anchor_left = 0.5
@@ -48,17 +47,17 @@ offset_top = -44.0
 offset_right = 295.0
 offset_bottom = -8.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_display_card")
+theme_override_styles/panel = SubResource("ActionPaint")
 
 [node name="RecordBackground" type="Panel" parent="Root"]
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -285.0
+offset_left = -158.0
 offset_top = 12.0
 offset_right = -8.0
-offset_bottom = 83.0
+offset_bottom = 74.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_display_card")
+theme_override_styles/panel = SubResource("StatusPaint")
 
 [node name="XpBar" type="ProgressBar" parent="Root"]
 unique_name_in_owner = true
@@ -72,30 +71,30 @@ show_percentage = false
 
 [node name="TopLeft" type="VBoxContainer" parent="Root"]
 layout_mode = 1
-offset_left = 16.0
+offset_left = 82.0
 offset_top = 20.0
-offset_right = 336.0
+offset_right = 328.0
 offset_bottom = 130.0
 mouse_filter = 2
 theme_override_constants/separation = 4
 
 [node name="MainName" type="Label" parent="Root/TopLeft"]
+theme_override_colors/font_color = Color(0.25, 0.14, 0.19, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("3_bold")
 theme_override_font_sizes/font_size = 18
 text = "아빠"
 
 [node name="MainBar" type="ProgressBar" parent="Root/TopLeft"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 22)
+custom_minimum_size = Vector2(226, 20)
 layout_mode = 2
 mouse_filter = 2
 show_percentage = false
 
 [node name="MainHpText" type="Label" parent="Root/TopLeft/MainBar"]
+theme_override_colors/font_color = Color(0.25, 0.14, 0.19, 1)
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -103,19 +102,15 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 14
 text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="MainStatus" type="Label" parent="Root/TopLeft"]
+theme_override_colors/font_color = Color(0.23, 0.40, 0.48, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.9, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 14
 text = ""
 
@@ -125,17 +120,15 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 
 [node name="SubName" type="Label" parent="Root/TopLeft/SubRow"]
+theme_override_colors/font_color = Color(0.25, 0.14, 0.19, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.88, 0.86, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 14
 text = "아기"
 
 [node name="SubBar" type="ProgressBar" parent="Root/TopLeft/SubRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 10)
+custom_minimum_size = Vector2(82, 8)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -158,21 +151,18 @@ theme_override_constants/separation = 12
 alignment = 1
 
 [node name="TimeLabel" type="Label" parent="Root/TopCenter"]
+theme_override_colors/font_color = Color(0.25, 0.14, 0.19, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("3_bold")
 theme_override_font_sizes/font_size = 18
 text = "00:00"
 horizontal_alignment = 1
 
 [node name="LevelLabel" type="Label" parent="Root/TopCenter"]
+theme_override_colors/font_color = Color(0.23, 0.40, 0.48, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.92, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 16
 text = "Lv 1"
 horizontal_alignment = 1
@@ -199,7 +189,7 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -276.0
+offset_left = -149.0
 offset_top = 20.0
 offset_right = -16.0
 offset_bottom = 80.0
@@ -208,20 +198,17 @@ mouse_filter = 2
 theme_override_constants/separation = 2
 
 [node name="KillsLabel" type="Label" parent="Root/TopRight"]
+theme_override_colors/font_color = Color(0.25, 0.14, 0.19, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 18
 text = "처치 0"
 horizontal_alignment = 2
 
 [node name="GoldLabel" type="Label" parent="Root/TopRight"]
+theme_override_colors/font_color = Color(0.52, 0.31, 0.17, 1)
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 18
 text = "골드 0"
 horizontal_alignment = 2

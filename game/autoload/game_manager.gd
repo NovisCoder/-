@@ -87,6 +87,7 @@ var transition_time_scale: float = 0.25
 var is_transitioning: bool = false
 ## 판 번호. 연출 도중 새 판이 시작되면 이전 판의 연출을 무시하는 데 씀
 var _run_id: int = 0
+var _run_open := false
 ## 전환 순간 이 거리(픽셀) 안의 적을 아기에게서 밀어냅니다.
 var transition_push_radius: float = 220.0
 ## 밀어내는 힘 (클수록 멀리 밀림)
@@ -96,6 +97,7 @@ var transition_push_force: float = 700.0
 ## 한 판을 시작할 때 main.gd가 부릅니다.
 ## 자동 로드는 판이 바뀌어도 남아 있으므로, 여기서 매번 처음 상태로 되돌립니다.
 func start_run(new_parent: Node2D, new_baby: Node2D) -> void:
+	_run_open = true
 	parent = new_parent
 	baby = new_baby
 	state = State.PARENT_ACTIVE
@@ -187,6 +189,7 @@ func swap() -> bool:
 	controlled = next
 	current_target = next
 	_swap_cooldown_left = swap_cooldown
+	Audio.play("swap")
 	controlled_changed.emit(controlled)
 	print("[GameManager] 스왑: 조작 = %s" % controlled.name)
 	return true
@@ -195,6 +198,9 @@ func swap() -> bool:
 ## 이번 판을 정리하고 결과를 남깁니다. 결과 화면으로 가기 직전에 main.gd 가 부릅니다.
 ## 부모·아기 노드는 곧 사라지므로 참조를 비워 둡니다. (사라진 노드를 건드리는 오류 방지)
 func finish_run() -> void:
+	if not _run_open:
+		return
+	_run_open = false
 	Engine.time_scale = 1.0
 	last_result = {
 		"parent_time": parent_time,
@@ -213,6 +219,17 @@ func finish_run() -> void:
 	controlled = null
 	current_target = null
 	print("[GameManager] 판 종료: %s" % str(last_result))
+
+
+func abandon_run() -> void:
+	_run_open = false
+	_run_id += 1
+	Engine.time_scale = 1.0
+	is_transitioning = false
+	parent = null
+	baby = null
+	controlled = null
+	current_target = null
 
 
 ## 다른 스크립트에서 "지금 부모 단계인가?"를 쉽게 묻기 위한 함수

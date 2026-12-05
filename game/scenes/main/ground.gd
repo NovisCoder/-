@@ -16,6 +16,7 @@ const ZONE_CENTERS := [Vector2.ZERO, Vector2(1350, 0), Vector2(0, -1350), Vector
 const ZONE_SIZE := Vector2(1152, 720)
 
 var _zones: Array[Texture2D] = []
+const ZONE_ACCENTS := [Color("#ba805f"), Color("#ad776d"), Color("#bb704e"), Color("#8c7660"), Color("#9b755d")]
 var _props: Array[Texture2D] = []
 
 
@@ -25,7 +26,8 @@ func _ready() -> void:
 	for key in ZONE_KEYS:
 		_zones.append(Assets.art_texture(key, ".jpg"))
 	for i in range(4):
-		_props.append(Assets.art_texture("props_%d" % i))
+		var detail := Assets.art_texture("field_details_%d" % i)
+		_props.append(detail if detail else Assets.art_texture("props_%d" % i))
 
 
 func zone_at(world_position: Vector2) -> int:
@@ -67,24 +69,32 @@ func _draw_garden(area: Rect2) -> void:
 	draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, Color("#5d6e52"), 1.4, true)
 
 func _draw_zones(area: Rect2) -> void:
-	draw_rect(area, Color("#bda383"))
+	draw_rect(area, Color("#ad9077"))
+	for column in range(-half_size, half_size, 112):
+		for row in range(-half_size, half_size, 112):
+			if posmod(column + row, 224) == 0:
+				draw_rect(Rect2(Vector2(column, row), Vector2(112, 112)), Color("#b79b80"))
 	for i in range(1, ZONE_CENTERS.size()):
 		var destination: Vector2 = ZONE_CENTERS[i]
 		draw_line(Vector2.ZERO, destination, Color("#91775e"), 216.0)
 		draw_line(Vector2.ZERO, destination, Color("#dfc6a1"), 196.0)
 		for step in range(4, 11):
 			var point := destination.normalized() * (step * 104.0)
-			draw_circle(point, 11.0, Color("#f5dfbd"))
+			var cross := destination.normalized().orthogonal()
+			for side in [-1.0, 1.0]:
+				draw_circle(point + cross * side * 75.0, 5.0, Color("#faf0d5"), true, -1.0, true)
 	for index in ZONE_KEYS.size():
 		var center: Vector2 = ZONE_CENTERS[index]
 		var rect := Rect2(center - ZONE_SIZE * 0.5, ZONE_SIZE)
 		draw_rect(rect.grow(23.0), Color("#e8cba5"))
-		draw_rect(rect.grow(13.0), Color("#8d644e"))
+		draw_rect(rect.grow(13.0), ZONE_ACCENTS[index])
 		draw_texture_rect(_zones[index], rect, false)
 		draw_rect(rect, Color("#fff4de"), false, 3.0)
 		if not _props.is_empty() and _props[index % _props.size()] != null:
 			var prop := _props[index % _props.size()]
-			draw_texture_rect(prop, Rect2(rect.position + Vector2(50, 52), Vector2(105, 105)), false)
+			draw_texture_rect(prop, Rect2(rect.position + Vector2(26, 25), Vector2(99, 99)), false)
+			draw_texture_rect(prop, Rect2(rect.end - Vector2(117, 112), Vector2(92, 92)), false)
 		var label := Vector2(center.x - 100.0, rect.position.y + 53.0)
 		draw_rect(Rect2(label + Vector2(1, -32), Vector2(198, 43)), Color("#503631"))
+		draw_rect(Rect2(label + Vector2(1, -32), Vector2(198, 43)), Color("#f1c99f"), false, 2.0)
 		draw_string(LABEL_FONT, label, ZONE_NAMES[index], HORIZONTAL_ALIGNMENT_CENTER, 200, 25, Color("#fff2d5"))

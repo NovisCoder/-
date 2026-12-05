@@ -20,6 +20,10 @@ func _run() -> void:
 	var popup = scene.get_node("LevelUpUI")
 	for expected in range(2, 7):
 		xp.add_xp(xp.xp_needed())
+		if expected == 6:
+			# 실제 플레이의 경쟁 상황: 레벨업 창이 한 박자 늦게 열리기 전에 프로도 물리 처리가 먼저 돎
+			rescue._physics_process(0.016)
+			_check(not is_instance_valid(rescue.intro), "Story waits while the Lv 6 card is still pending")
 		await process_frame
 		await process_frame
 		_check(popup.is_open and not is_instance_valid(rescue.intro), "Growth card owns pause, Lv %d" % expected)
@@ -62,8 +66,13 @@ func _run() -> void:
 	gm.parent.global_position = rescue.rescue_point
 	rescue._physics_process(0.0)
 	_check(is_instance_valid(rescue.boss) and rescue.boss.data.max_hp >= 200.0, "Boss spawns at rescue site")
+	_check(rescue.boss.data.display_name == "독감 바이러스"
+		and ResourceLoader.exists("res://assets/art/first/influenza_boss.png"), "Rescue boss uses the influenza name and dedicated art")
 	_check(paused and rescue.stage == rescue.Stage.FOUND, "Discovery stops play and turns the beacon off")
 	var discovery = rescue.intro
+	_check(ResourceLoader.exists("res://assets/art/first/boss_story_flu_warning.jpg")
+		and ResourceLoader.exists(discovery._backdrop_path) and discovery._backdrop_path.ends_with("flu_encounter.jpg"),
+		"Influenza warning and encounter artwork are both available")
 	for i in range(4):
 		discovery._advance()
 	rescue._physics_process(0.0)

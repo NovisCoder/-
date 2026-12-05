@@ -1,0 +1,68 @@
+[
+    {
+        "assets":  [
+                       "boss_story_flu_warning",
+                       "boss_story_flu_encounter"
+                   ],
+        "model":  "seedream_v5_pro",
+        "job_id":  "01d3477c-1246-440e-b7fe-6e0f462ed66e",
+        "references":  [
+                           "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+                       ]
+    },
+    {
+        "assets":  [
+                       "boss_story_mosquito_warning",
+                       "boss_story_mosquito_encounter"
+                   ],
+        "model":  "seedream_v5_pro",
+        "job_id":  "9834ee2d-4b2e-4e6f-9612-069b5128adcb",
+        "references":  [
+                           "018ef3a9-4446-4184-b0d8-047253a5c1db"
+                       ]
+    },
+    {
+        "assets":  [
+                       "boss_story_hfmd_warning",
+                       "boss_story_hfmd_encounter"
+                   ],
+        "model":  "seedream_v5_pro",
+        "job_id":  "e356c38e-5509-48a6-bf95-245f38a8614e",
+        "references":  [
+                           "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+                       ]
+    },
+    {
+        "assets":  [
+                       "boss_story_smoke_warning",
+                       "boss_story_smoke_encounter"
+                   ],
+        "model":  "seedream_v5_pro",
+        "job_id":  "04c1a86f-bab3-4fb4-bc86-8adabbaa1dc8",
+        "references":  [
+                           "018ef3a9-4446-4184-b0d8-047253a5c1db"
+                       ]
+    },
+    {
+        "assets":  [
+                       "boss_story_rsv_warning",
+                       "boss_story_rsv_encounter"
+                   ],
+        "model":  "seedream_v5_pro",
+        "job_id":  "d0b7027a-e166-4254-bdf8-a6799fd65e81",
+        "references":  [
+                           "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+                       ]
+    },
+    {
+        "assets":  [
+                       "boss_story_pneumonia_warning",
+                       "boss_story_pneumonia_encounter"
+                   ],
+        "model":  "seedream_v5_pro",
+        "job_id":  "e1506008-2aaf-43fc-a482-0f3d7d2d3666",
+        "references":  [
+                           "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+                       ]
+    }
+]

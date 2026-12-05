@@ -1,0 +1,12 @@
+[
+  {
+    "asset": "title_logo",
+    "model": "gpt_image_2_6 (quality high, 2k, transparent background)",
+    "job_id": "39c3f8b3-7ff2-48fe-9105-89c72257559d",
+    "references": [
+      "3cdb990a-a107-4199-a914-24e80ea21d34",
+      "ce3560ef-1933-4516-a9d7-2d8a4ccbd2c6"
+    ],
+    "note": "Round 3 (2026-12-05): picture-book hand lettering with pastel umbrella and a 'Protect the Baby' ribbon, chosen by the user from three drafts (f6ed50d8 calligraphy, bfd6f54f pastel blocks). Trimmed to content and resized to 1400 px wide. Replaces round 2 (48f15971, cocoa ink + gold leaf)."
+  }
+]

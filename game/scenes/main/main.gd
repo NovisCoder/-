@@ -32,6 +32,14 @@ func _ready() -> void:
 	rescue.name = "FrodoRescue"
 	rescue.intro_enabled = frodo_intro_enabled
 	add_child(rescue)
+	var encounters := preload("res://scenes/systems/family_bosses.gd").new()
+	encounters.name = "FamilyBosses"
+	add_child(encounters)
+	var pause_menu := preload("res://scenes/ui/pause_menu.gd").new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
+	pause_menu.attach(self)
+	pause_menu.resumed.connect(func(): $UpgradeManager.call_deferred("_open_next"))
 	if GameManager.play_opening_next_run:
 		GameManager.play_opening_next_run = false
 		var opening := preload("res://scenes/ui/opening_story.gd").new()

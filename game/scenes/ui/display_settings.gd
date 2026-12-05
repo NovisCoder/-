@@ -15,11 +15,12 @@ var settings_path := SETTINGS_PATH
 
 
 func _ready() -> void:
-	title = "화면 설정"
+	title = "화면·소리 설정"
 	ok_button_text = "적용"
 	min_size = Vector2i(340, 180)
 	var fields := VBoxContainer.new()
 	fields.add_theme_constant_override("separation", 8)
+	note.add_theme_color_override("font_color", Color("#523b40"))
 	add_child(fields)
 
 	mode_choice.add_item("창 모드")
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_add_field(fields, "표시 모드", mode_choice)
 	_add_field(fields, "창 해상도", resolution)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_add_volume_sliders(fields)
 	fields.add_child(note)
 
 	get_parent().get_node("%DisplaySettingsButton").pressed.connect(_open)
@@ -46,6 +48,7 @@ func _ready() -> void:
 func _add_field(container: VBoxContainer, label_text: String, field: OptionButton) -> void:
 	var label := Label.new()
 	label.text = label_text
+	label.add_theme_color_override("font_color", Color("#462c33"))
 	container.add_child(label)
 	container.add_child(field)
 
@@ -117,3 +120,26 @@ func _apply_window() -> void:
 	window.mode = Window.MODE_WINDOWED
 	window.size = size
 	window.position = usable.position + (usable.size - size) / 2
+
+
+## 소리 크기: 음악·효과음·목소리. 움직이는 즉시 들리고, 창을 닫을 때 저장합니다 (autoload/audio.gd).
+func _add_volume_sliders(fields: VBoxContainer) -> void:
+	# 테스트가 이 스크립트를 미리 불러올 때도 컴파일되도록 자동 로드를 이름 대신 경로로 찾음
+	var audio := get_node("/root/Audio")
+	var names := {"Music": "배경 음악", "Sfx": "효과음", "Voice": "목소리"}
+	for bus_name in audio.BUSES:
+		var label := Label.new()
+		label.text = names[bus_name]
+		label.add_theme_color_override("font_color", Color("#462c33"))
+		fields.add_child(label)
+		var slider := HSlider.new()
+		slider.name = "Volume" + bus_name
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.value = audio.volume[bus_name]
+		slider.custom_minimum_size.x = 280
+		slider.value_changed.connect(func(value: float): audio.set_volume(bus_name, value))
+		slider.drag_ended.connect(func(_changed: bool): if bus_name == "Sfx": audio.play("ui_confirm"))
+		fields.add_child(slider)
+	visibility_changed.connect(func(): if not visible: audio.save_volume())

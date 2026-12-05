@@ -64,6 +64,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			_next_hit[id] = now + HIT_COOLDOWN
 			enemy.take_damage(damage())
+			Audio.weapon(data.id, level)
 
 
 ## 재타격 대기가 끝난 기록을 지웁니다. 끝난 기록은 "기록 없음"과 똑같이 동작하므로 결과는 그대로이고,

@@ -1,30 +1,14 @@
 extends Control
-## 결과 화면입니다. GameManager.last_result 를 읽어 보여 줍니다.
-## 부모가 버틴 시간과 아기가 혼자 버틴 시간을 따로 보여 주는 것이 핵심입니다.
-## (메시지 A: 부모가 지켜 준 시간 / 메시지 B: 아기가 스스로 버틴 시간)
-## 골드와 최고 기록은 10단계에서 추가합니다.
+## 이번 모험의 결과와 개인 기록을 보여 줍니다.
 
-@onready var parent_line: Label = %ParentLine
-@onready var baby_line: Label = %BabyLine
-@onready var total_line: Label = %TotalLine
-@onready var gold_line: Label = %GoldLine
-@onready var best_line: Label = %BestLine
+const PORTRAITS := preload("res://scenes/ui/lobby_assets.gd")
+
 @onready var retry_button: Button = %RetryButton
+@onready var rank_button: Button = %RankButton
 @onready var title_button: Button = %TitleButton
 
 
 func _ready() -> void:
-	var artwork := TextureRect.new()
-	artwork.texture = preload("res://assets/art/game_art.gd").art_texture("ui_1")
-	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	artwork.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	artwork.offset_left = -30
-	artwork.offset_right = 30
-	artwork.offset_top = 20
-	artwork.offset_bottom = 80
-	add_child(artwork)
 	var result := GameManager.last_result
 	var parent_time: float = result.get("parent_time", 0.0)
 	var baby_time: float = result.get("baby_time", 0.0)
@@ -32,31 +16,76 @@ func _ready() -> void:
 	var kills: int = result.get("kills", 0)
 	var level: int = result.get("level", 1)
 
-	var parent_word := "엄마" if GameManager.parent_type == GameManager.ParentType.MOM else "아빠"
-	parent_line.text = "%s가 %s 동안 아기를 지켰어요." % [parent_word, format_time(parent_time)]
-	# 종료 원인: 부모가 살아 있을 때 아기가 쓰러짐 / 부모가 쓰러진 뒤 아기가 쓰러짐
+	var is_mom := GameManager.parent_type == GameManager.ParentType.MOM
+	var is_daughter := GameManager.baby_gender == GameManager.BabyGender.DAUGHTER
+	var parent_word := "엄마" if is_mom else "아빠"
+	%ParentPortrait.texture = _portrait("mom" if is_mom else "dad", GameManager.parent_variant)
+	%BabyPortrait.texture = _portrait("daughter" if is_daughter else "son", GameManager.baby_variant)
+	%ParentLine.text = "%s가 %s 동안 아기를 지켰어요." % [parent_word, format_time(parent_time)]
 	if result.get("end_reason", "") == "baby_died_parent_alive":
-		baby_line.text = "%s 곁에서 싸우던 아기가 쓰러졌어요." % parent_word
+		%BabyLine.text = "%s 곁에서 싸우던 아기가 쓰러졌어요." % parent_word
 	else:
-		baby_line.text = "아기는 혼자서 %s를 버텼어요!" % format_time(baby_time)
+		%BabyLine.text = "아기는 혼자서 %s를 버텼어요!" % format_time(baby_time)
 	var inherited: String = result.get("inherited", "")
-	if inherited != "":
-		baby_line.text += "   (유산: %s)" % inherited
-	total_line.text = "총 생존 시간 %s   ·   처치한 적 %d   ·   레벨 %d" % [format_time(total_time), kills, level]
-	gold_line.text = "골드 +%d   (모은 골드 %d)" % [result.get("gold", 0), SaveManager.total_gold]
+	if not inherited.is_empty():
+		%BabyLine.text += "   (유산: %s)" % inherited
+
+	%TotalLine.text = format_time(total_time)
+	%LevelValue.text = "Lv %d" % level
+	%KillsValue.text = "%d마리" % kills
+	%GoldLine.text = "획득 골드 +%d   ·   보유 %d" % [result.get("gold", 0), SaveManager.total_gold]
+	_fill_score(result, total_time, level)
 	var best_text := "최고 기록 %s   ·   아기 최고 %s" % [format_time(SaveManager.best_time), format_time(SaveManager.best_baby_time)]
 	if result.get("new_best_time", false):
 		best_text = "새 최고 기록!   " + best_text
 	elif result.get("new_best_baby", false):
 		best_text = "아기 새 기록!   " + best_text
-	best_line.text = best_text
+	%BestLine.text = best_text
+	_bind_buttons()
 
+
+func _fill_score(result: Dictionary, total_time: float, level: int) -> void:
+	var score: int = result.get("score", 0)
+	%ScoreValue.text = "%d점" % score
+	var highlights: Array[String] = []
+	if result.get("new_best_score", false):
+		highlights.append("새 최고 점수")
+	if result.get("new_best_level", false):
+		highlights.append("새 최고 레벨")
+	%Badges.text = "   ·   ".join(highlights)
+	%Badges.visible = not highlights.is_empty()
+	var attempts := SaveManager.history
+	if result.has("attempt") and attempts.size() >= 2:
+		var previous := attempts[attempts.size() - 2]
+		%ScoreComparison.text = "지난 판 대비 %+d점" % (score - int(previous.score))
+		%TimeDelta.text = "지난 판 대비 %+.1f초" % (total_time - float(previous.total_time))
+		%LevelDelta.text = "지난 판 대비 %+d" % (level - int(previous.level))
+	else:
+		%ScoreComparison.text = "첫 점수 기록" if result.has("attempt") else ""
+		%TimeDelta.hide()
+		%LevelDelta.hide()
+
+
+func _bind_buttons() -> void:
 	retry_button.pressed.connect(_on_retry_pressed)
 	title_button.pressed.connect(_on_title_pressed)
+	var records := preload("res://scenes/ui/pause_menu.gd").new()
+	add_child(records)
+	rank_button.pressed.connect(func():
+		for button in [retry_button, rank_button, title_button]:
+			button.focus_mode = Control.FOCUS_NONE
+		records.show_records())
+	records.closed.connect(func():
+		for button in [retry_button, rank_button, title_button]:
+			button.focus_mode = Control.FOCUS_ALL
+		rank_button.grab_focus())
 	retry_button.grab_focus()
 
 
-## 초를 "1분 23초" 처럼 바꿉니다.
+func _portrait(role: String, variant: int) -> Texture2D:
+	return PORTRAITS.texture(PORTRAITS.portrait_path(PORTRAITS.appearance_key(role, variant)))
+
+
 static func format_time(seconds: float) -> String:
 	var total := int(seconds)
 	var minutes := total / 60
@@ -67,7 +96,6 @@ static func format_time(seconds: float) -> String:
 
 
 func _on_retry_pressed() -> void:
-	# 같은 선택(부모·아기)으로 바로 새 판
 	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 
 

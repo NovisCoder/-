@@ -2,7 +2,7 @@ extends Node2D
 ## One rescue per run. Frodo is a visual ally with no hurtbox.
 
 const Art = preload("res://assets/art/game_art.gd")
-const BOSS := preload("res://data/enemies/hfmd_boss.tres")
+const BOSS := preload("res://data/enemies/influenza_boss.tres")
 const RESCUE_LEVEL := 6
 const FETCH_COOLDOWN := 20.0
 const GIFTS := ["별 리본", "포근한 코트", "작은 운동화", "달 모양 장난감"]
@@ -15,6 +15,12 @@ var intro_pending := false
 var intro: CanvasLayer
 var skill := Skill.NONE
 var fetch_enabled := false
+var gear: Array[Dictionary] = []
+var gear_speed := 0.0
+var gear_bite := 0.0
+var gear_bark_range := 0.0
+var gear_bark_force := 0.0
+var gear_fetch_reduction := 0.0
 var fetch_remaining := 0.0
 var away_remaining := 0.0
 var rescue_point := Vector2.ZERO
@@ -40,8 +46,8 @@ var _interface: Control
 var _status: Label
 var _buttons: Array[Button] = []
 var _gifts: Array[String] = []
-var _whistle := AudioStreamPlayer.new()
-var _rattle := AudioStreamPlayer.new()
+## 강아지 짖음 소리 (힉스필드 효과음: 멀리서 짖음 → 대화 첫 장면, 가까이 짖음 → 짖어! 기술)
+const BARK_FAR := preload("res://assets/audio/sfx/bark_distant.mp3")
 
 @onready var _main := get_parent()
 @onready var _spawner = _main.get_node("EnemySpawner")
@@ -51,11 +57,6 @@ func _ready() -> void:
 	dog.z_index = 3
 	dog.visible = false
 	add_child(dog)
-	_whistle.stream = _make_bark()
-	add_child(_whistle)
-	_rattle.stream = _make_rattle()
-	_rattle.volume_db = -14.0
-	add_child(_rattle)
 	_main.get_node("ExperienceSystem").leveled_up.connect(_on_level)
 	_build_ui()
 
@@ -74,7 +75,7 @@ func _open_scene(chapter: String, done: Callable, gift: Dictionary = {}) -> void
 	intro = preload("res://scenes/ui/frodo_intro.gd").new()
 	intro.finished.connect(done, CONNECT_ONE_SHOT)
 	add_child(intro)
-	intro.begin(_whistle.stream, _main, chapter, gift)
+	intro.begin(BARK_FAR, _main, chapter, gift)
 
 
 func _start_rescue() -> void:
@@ -86,7 +87,7 @@ func _start_rescue() -> void:
 	dog.position = rescue_point
 	_set_dog("frodo_waiting")
 	dog.visible = true
-	_whistle.play()
+	Audio.play("bark_distant")
 	_notice("어디선가 강아지가 짖어요! 표시를 따라 강아지를 구하러 가요.", 5.0)
 
 
@@ -99,7 +100,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if stage == Stage.WAITING and not is_instance_valid(intro):
 		_on_level(GameManager.level)
-		if intro_pending and not GameManager.is_transitioning:
+		# 레벨업 스킬 선택을 마친 뒤에 이야기를 시작 (선택 창과 첫 대화가 겹치지 않게)
+		var upgrades := _main.get_node_or_null("UpgradeManager")
+		if intro_pending and not GameManager.is_transitioning and not (upgrades and upgrades.is_choosing()):
 			_start_intro()
 			return
 	_clock += delta
@@ -211,7 +214,7 @@ func _follow(target: Node2D, delta: float) -> void:
 			_deliver_gift()
 		return
 	if fetch_enabled and fetch_remaining <= 0.0:
-		fetch_remaining = FETCH_COOLDOWN
+		fetch_remaining = maxf(8.0, FETCH_COOLDOWN - gear_fetch_reduction)
 		away_remaining = 4.0
 		_fetch_direction = Vector2.from_angle(_clock)
 		_notice("프로도가 선물을 찾으러 갔어요.", 3.0)
@@ -230,7 +233,7 @@ func _follow(target: Node2D, delta: float) -> void:
 		if victim:
 			destination = victim.global_position
 	var previous := dog.position
-	dog.position = previous.move_toward(destination, 255.0 * delta)
+	dog.position = previous.move_toward(destination, (255.0 + gear_speed) * delta)
 	if absf(dog.position.x - previous.x) > 0.5:
 		dog.flip_h = dog.position.x < previous.x
 	dog.rotation = sin(_clock * 21.0) * 0.095
@@ -239,19 +242,31 @@ func _follow(target: Node2D, delta: float) -> void:
 	if skill == Skill.BARK:
 		var hit := false
 		for enemy in get_tree().get_nodes_in_group("enemies"):
-			if enemy.global_position.distance_to(dog.position) <= 92.0:
-				enemy.apply_knockback(dog.position.direction_to(enemy.global_position) * 120.0)
+			if enemy.global_position.distance_to(dog.position) <= 92.0 + gear_bark_range:
+				enemy.apply_knockback(dog.position.direction_to(enemy.global_position) * (120.0 + gear_bark_force))
 				hit = true
 		if hit:
 			_ring = 0.28
-			_whistle.play()
+			Audio.play("bark_alert", -4.0, 0.06)
 			_action_timer = 1.45
 	elif victim and dog.position.distance_to(victim.global_position) <= 34.0:
 		var baby := GameManager.baby as CharacterBase
 		if is_instance_valid(baby):
-			victim.take_damage(baby.stats.attack_damage)
+			victim.take_damage(baby.stats.attack_damage * (1.0 + gear_bite))
+			Audio.play("frodo_bite", -3.0, 0.06)
 			_ring = 0.18
 			_action_timer = 1.25
+
+
+func equip_gear(item: Dictionary) -> void:
+	gear.append(item)
+	var amount: float = item.amount
+	match item.stat:
+		"speed": gear_speed += amount
+		"bite": gear_bite += amount
+		"bark_range": gear_bark_range += amount
+		"bark_force": gear_bark_force += amount
+		"fetch": gear_fetch_reduction += amount
 
 
 func _nearest(point: Vector2, radius: float) -> Enemy:
@@ -269,13 +284,14 @@ func _nearest(point: Vector2, radius: float) -> Enemy:
 
 
 func _deliver_gift() -> void:
+	Audio.play("frodo_fetch")
 	var roll := randf()
 	var gift := ""
 	var art := "frodo_ui_2"
 	var baby := GameManager.baby as CharacterBase
 	if roll < 0.24 and is_instance_valid(baby):
 		baby.heal_fraction(0.24)
-		_rattle.play()
+		Audio.play("w_b_shot_1", -6.0)
 		art = "frodo_gift_0"
 		gift = "딸랑이 · 기분이 좋아져 최대 체력의 24% 회복"
 	elif roll < 0.42 and is_instance_valid(baby):
@@ -321,6 +337,9 @@ func _toggle(index: int) -> void:
 	else:
 		var next := (index + 1) as Skill
 		skill = Skill.NONE if skill == next else next
+	# 기술을 켜면 "멍?" 하고 대답하고, 끄면 아쉬운 듯 "끼잉"
+	var turned_on := fetch_enabled if index == 2 else skill != Skill.NONE
+	Audio.play("bark_curious" if turned_on else "bark_whine", -6.0)
 
 
 func _set_dog(key: String) -> void:
@@ -415,7 +434,7 @@ func _build_boss_hud(layer: CanvasLayer) -> void:
 	_boss_bar.add_theme_stylebox_override("fill", fill)
 	panel.add_child(_boss_bar)
 	_warning = Label.new()
-	_warning.text = "수족구 바이러스 등장!"
+	_warning.text = "%s 등장!" % BOSS.display_name
 	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -443,7 +462,7 @@ func _update_ui(target: Node2D) -> void:
 	if _boss_panel.visible:
 		_boss_bar.max_value = boss.data.max_hp * boss.hp_multiplier
 		_boss_bar.value = boss.hp
-		_boss_text.text = "수족구 바이러스   %d / %d" % [ceili(boss.hp), ceili(_boss_bar.max_value)]
+		_boss_text.text = "%s   %d / %d" % [boss.data.display_name, ceili(boss.hp), ceili(_boss_bar.max_value)]
 	var basic := "강아지까지 %d m" % roundi(target.global_position.distance_to(rescue_point) / 10.0)
 	if stage == Stage.ALLY:
 		basic = "프로도 · 선물 %d개" % _gifts.size()
@@ -487,31 +506,3 @@ func _draw() -> void:
 			Color(1.0, 0.73, 0.38, _ring * 2.4), 3.0, true)
 
 
-func _make_bark() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var data := PackedByteArray()
-	data.resize(3200 * 2)
-	for i in range(3200):
-		var t := float(i) / 16000.0
-		var envelope := minf(t * 100.0, 1.0) * exp(-t * 24.0)
-		var sample := (sin(TAU * (340.0 * t - 560.0 * t * t))
-			+ sin(TAU * (610.0 * t - 780.0 * t * t)) * 0.46) * envelope
-		data.encode_s16(i * 2, int(sample * 5600.0))
-	clip.data = data
-	return clip
-
-func _make_rattle() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var data := PackedByteArray()
-	data.resize(5200 * 2)
-	for i in range(5200):
-		var t := float(i) / 16000.0
-		var pulse := exp(-fmod(t, 0.095) * 75.0) * (1.0 - t / 0.325)
-		var sample := sin(TAU * 1200.0 * t) + sin(TAU * 2317.0 * t) * 0.45
-		data.encode_s16(i * 2, int(sample * pulse * 4200.0))
-	clip.data = data
-	return clip

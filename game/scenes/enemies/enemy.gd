@@ -119,6 +119,7 @@ func take_damage(amount: float) -> void:
 	if _dying:
 		return
 	hp = maxf(hp - amount, 0.0)
+	Audio.enemy_hit(is_in_group("active_rescue_boss"))
 	damaged.emit(amount)
 	_flash()
 	if hp <= 0.0:
@@ -129,6 +130,7 @@ func _die() -> void:
 	_dying = true
 	remove_from_group("enemies")  # 생성기의 적 수 계산과 공격 대상에서 바로 빠짐
 	GameManager.add_kill()
+	Audio.play("enemy_pop", 0.0, 0.1)
 	died.emit(self)
 	var experience := get_tree().get_first_node_in_group("experience_system")
 	if experience:

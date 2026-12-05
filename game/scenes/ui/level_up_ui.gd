@@ -13,6 +13,14 @@ var is_open: bool = false
 ## 지금 유산 모드로 열려 있는가
 var is_inherit: bool = false
 
+const BRANCH_ART := {
+	UpgradeData.Branch.HEALTH: "watercolor_heart",
+	UpgradeData.Branch.ATTACK: "watercolor_star",
+	UpgradeData.Branch.DEFENSE: "watercolor_shield",
+	UpgradeData.Branch.GUARD: "watercolor_paw",
+	UpgradeData.Branch.SPEED: "storybook_ui_2",
+}
+
 const BOLD_FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
 
 @onready var title_label: Label = %TitleLabel
@@ -125,6 +133,34 @@ func _show() -> void:
 	visible = true
 	is_open = true
 	get_tree().paused = true  # 게임 일시정지 (적, 시간, 투사체 모두 멈춤)
+	_focus_first_card()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_open:
+		return
+	var key := event as InputEventKey
+	if not key or not key.pressed:
+		return
+	var code := key.physical_keycode if key.physical_keycode != 0 else key.keycode
+	var directions := {KEY_W: SIDE_TOP, KEY_A: SIDE_LEFT, KEY_S: SIDE_BOTTOM, KEY_D: SIDE_RIGHT}
+	if not directions.has(code):
+		return
+	get_viewport().set_input_as_handled()
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or not $Center.is_ancestor_of(focused):
+		_focus_first_card()
+		return
+	var next := focused.find_valid_focus_neighbor(directions[code])
+	if next and $Center.is_ancestor_of(next):
+		next.grab_focus()
+
+
+func _focus_first_card() -> void:
+	for section in [inherit_cards_box, parent_cards_box, baby_cards_box]:
+		if section.is_visible_in_tree() and section.get_child_count() > 0:
+			section.get_child(0).grab_focus()
+			return
 
 
 ## 카드 버튼들을 새로 만듭니다.
@@ -137,40 +173,36 @@ func _fill_cards(box: Container, cards: Array[UpgradeData]) -> ButtonGroup:
 		var card := Button.new()
 		card.toggle_mode = true
 		card.button_group = group
-		card.custom_minimum_size = Vector2(240, 170)
+		card.custom_minimum_size = Vector2(210, 144)
 		card.set_meta("data", data)
 		card.toggled.connect(func(_pressed: bool) -> void: _update_confirm())
 
 		# 카드 안 글자: 방향·단계(작게) / 이름(크게) / 설명
 		var content := VBoxContainer.new()
-		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 9)
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 클릭은 카드(버튼)가 받도록
-		content.add_theme_constant_override("separation", 8)
+		content.add_theme_constant_override("separation", 5)
 		var step := ("%d단계" % data.tier) if data.tier > 0 else "완료"
-		var head_color := Color(0.75, 0.8, 0.78)
+		var head_color := Color("#754737")
 		if data.effect == UpgradeData.Effect.WEAPON:
 			step = "새 무기!" if data.tier == 1 else "무기 Lv %d" % data.tier
-			head_color = Color(1.0, 0.8, 0.45) if data.tier == 1 else Color(0.7, 0.85, 1.0)
+			head_color = Color("#754737") if data.tier == 1 else Color("#355967")
 		var head := "%s · %s" % [UpgradeData.branch_name(data.branch), step]
 		if data.has_meta("head"):  # 유산 카드는 머리글을 따로 가짐
 			head = data.get_meta("head")
-			head_color = Color(1.0, 0.8, 0.45)
-		content.add_child(_card_label(head, 15, head_color, false))
-		content.add_child(_card_label(data.title, 23, Color(1, 0.95, 0.8), true))
-		content.add_child(_card_label(data.description, 16, Color(0.9, 0.92, 0.9), false))
+			head_color = Color("#754737")
 		var artwork := TextureRect.new()
-		artwork.texture = preload("res://assets/art/game_art.gd").art_texture("ui_%d" % posmod(data.branch, 4))
+		artwork.texture = preload("res://assets/art/game_art.gd").art_texture(BRANCH_ART[data.branch])
+		artwork.custom_minimum_size = Vector2(30, 30)
+		artwork.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		artwork.modulate.a = 0.65
-		artwork.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		artwork.offset_left = -38
-		artwork.offset_right = -8
-		artwork.offset_top = 8
-		artwork.offset_bottom = 38
-		card.add_child(artwork)
+		content.add_child(artwork)
+		content.add_child(_card_label(head, 15, head_color, false))
+		content.add_child(_card_label(data.title, 21, Color("#462c33"), true))
+		content.add_child(_card_label(data.description, 15, Color("#523b40"), false))
 		card.add_child(content)
 		box.add_child(card)
 	return group
