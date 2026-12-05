@@ -107,7 +107,7 @@ func _physics_process(_delta: float) -> bool:
 			b.take_damage(100.0)
 		400:
 			check("결과 화면", scene_name() == "Result")
-			check("결과: 골드 +20, 모은 골드 20", current_scene.get_node("%GoldLine").text == "골드 +20   (모은 골드 20)")
+			check("결과: 골드 +20, 모은 골드 20", current_scene.get_node("%GoldLine").text == "획득 골드 +20   ·   보유 20")
 			check("결과: 새 최고 기록!", current_scene.get_node("%BestLine").text.begins_with("새 최고 기록!"))
 			check("저장됨: 판 1, 골드 20, 최고 약 95초, 아기 최고 약 31초", sm().runs == 1 and sm().total_gold == 20 and sm().best_time > 94.0 and sm().best_baby_time > 30.0)
 			# 파일에서 다시 읽기 (게임을 껐다 켠 것과 같음)
