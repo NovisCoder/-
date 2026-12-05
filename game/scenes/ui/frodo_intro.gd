@@ -84,7 +84,7 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 
 func _build_gift(gift: Dictionary) -> void:
 	var overlay := ColorRect.new()
-	overlay.color = Color(0.13, 0.08, 0.12, 0.77)
+	overlay.color = Color(0.13, 0.08, 0.12, 0.64)
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -94,7 +94,7 @@ func _build_gift(gift: Dictionary) -> void:
 	card.custom_minimum_size = Vector2(515, 0)
 	card.theme = preload("res://assets/ui_theme.tres")
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#fff5e6")
+	style.bg_color = Color(1.0, 0.96, 0.90, 0.88)
 	style.border_color = Color("#b98369")
 	style.set_border_width_all(4)
 	style.set_corner_radius_all(18)
@@ -183,7 +183,7 @@ func _build() -> void:
 	_guest.hide()
 	var panel := PanelContainer.new()
 	var parchment := StyleBoxFlat.new()
-	parchment.bg_color = Color("#fff5e6")
+	parchment.bg_color = Color(1.0, 0.96, 0.90, 0.88)
 	parchment.border_color = Color("#b98369")
 	parchment.set_border_width_all(3)
 	parchment.set_corner_radius_all(18)

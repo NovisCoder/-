@@ -65,7 +65,7 @@ func _build() -> void:
 		background.texture = Assets.texture(Assets.BACKGROUND)
 	add_child(background)
 	var shade := ColorRect.new()
-	shade.color = Color(0.23, 0.12, 0.17, 0.36)
+	shade.color = Color(0.23, 0.12, 0.17, 0.27)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,7 +159,7 @@ func _column(node_name: String, heading: String, portrait: PortraitSlot, name_la
 	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var style: StyleBoxFlat = get_theme_stylebox("panel", "PanelContainer").duplicate()
 	style.bg_color = Color("#fff2df") if node_name == "ParentPanel" else Color("#fce9dc")
-	style.bg_color.a = 0.91
+	style.bg_color.a = 0.77
 	style.content_margin_left = 24
 	style.content_margin_right = 24
 	style.content_margin_top = 14

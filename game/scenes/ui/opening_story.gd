@@ -81,8 +81,8 @@ func _build() -> void:
 	footer.offset_bottom = -21
 	var plate := PanelContainer.new()
 	var surface := StyleBoxFlat.new()
-	surface.bg_color = Color(0.22, 0.13, 0.18, 0.94)
-	surface.border_color = Color("#edc5a1")
+	surface.bg_color = Color(0.22, 0.13, 0.18, 0.79)
+	surface.border_color = Color(0.93, 0.77, 0.63, 0.72)
 	surface.set_border_width_all(1)
 	surface.set_corner_radius_all(18)
 	surface.content_margin_left = 32

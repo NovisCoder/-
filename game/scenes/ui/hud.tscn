@@ -5,13 +5,13 @@
 [ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="3_bold"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_display_card"]
-bg_color = Color(1, 0.96, 0.88, 0.93)
+bg_color = Color(1, 0.96, 0.88, 0.79)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.58, 0.40, 0.33, 0.9)
-shadow_color = Color(0.22, 0.12, 0.16, 0.38)
+border_color = Color(0.62, 0.43, 0.35, 0.75)
+shadow_color = Color(0.22, 0.12, 0.16, 0.23)
 shadow_size = 5
 shadow_offset = Vector2(0, 2)
 corner_radius_top_left = 10
