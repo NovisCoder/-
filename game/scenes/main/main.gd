@@ -37,7 +37,7 @@ func _ready() -> void:
 		var opening := preload("res://scenes/ui/opening_story.gd").new()
 		opening.name = "OpeningStory"
 		add_child(opening)
-		opening.begin(self, false, true)
+		opening.begin(self)
 
 
 func _on_state_changed(new_state: GameManager.State) -> void:

@@ -50,10 +50,7 @@ func _run() -> void:
 	check("타이틀 시작 버튼에 초점", current_scene.name == "Title" and current_scene.get_node("%StartButton").has_focus())
 	key(KEY_ENTER)
 	await frames(4)
-	check("Enter → 로비 이전 오프닝", current_scene.name == "Title" and current_scene.has_node("OpeningStory"))
-	current_scene.get_node("OpeningStory")._show_prompt()
-	await frames(4)
-	check("오프닝 이후 → 선택 로비", current_scene.name == "Lobby")
+	check("Enter → 선택 로비", current_scene.name == "Lobby")
 	var lobby: Control = current_scene
 
 	# ---- 배치: FHD·QHD·4K ----
@@ -126,7 +123,6 @@ func _run() -> void:
 	await frames(4)
 	check("Esc → 타이틀", current_scene.name == "Title")
 	current_scene.get_node("%StartButton").pressed.emit()
-	current_scene.get_node("OpeningStory")._show_prompt()
 	await frames(4)
 	lobby = current_scene
 	check("다시 연 로비: 엄마·딸 선택 유지", current_scene.name == "Lobby" and lobby.get_node("%ParentCard1").button_pressed
