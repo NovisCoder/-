@@ -20,7 +20,7 @@ const MUSIC := {
 ## 효과음별 기본 음량(dB)과 같은 소리를 다시 낼 수 있는 최소 간격(프레임)
 const SFX_MIX := {
 	"hit_soft": [-14.0, 4], "enemy_pop": [-12.0, 4], "gem_pickup": [-16.0, 3],
-	"hit_crit": [-6.0, 6], "ui_hover": [-12.0, 3], "ui_confirm": [-6.0, 4], "ui_back": [-7.0, 4],
+	"hit_crit": [-6.0, 6], "ui_hover": [-12.0, 3], "ui_rattle": [-17.0, 4], "ui_confirm": [-6.0, 4], "ui_back": [-7.0, 4],
 	"page_turn": [-10.0, 6], "parent_hurt": [-6.0, 8], "baby_hurt": [-6.0, 8],
 	"gold": [-10.0, 10], "level_up": [-6.0, 10], "swap": [-6.0, 10],
 }
@@ -239,12 +239,12 @@ func _on_node_added(node: Node) -> void:
 
 func _on_button_hover(button: BaseButton) -> void:
 	if not button.disabled:
-		play("ui_hover")
+		play("ui_rattle", 0.0, 0.08)  # 메뉴 이동: 짧고 작은 딸랑이 소리
 
 
 func _on_button_focus(_button: BaseButton) -> void:
 	if Engine.get_process_frames() - _nav_frame <= 2:
-		play("ui_hover")
+		play("ui_rattle", 0.0, 0.08)  # 메뉴 이동: 짧고 작은 딸랑이 소리
 
 
 func _on_button_pressed(button: BaseButton) -> void:
