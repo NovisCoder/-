@@ -50,6 +50,7 @@ func _physics_process(_delta: float) -> bool:
 			check("타이틀 한글 제목", current_scene.get_node("Center/VBox/TitleLabel").text == "아기를 지켜라")
 			check("시작 버튼에 초점", current_scene.get_node("%StartButton").has_focus())
 			current_scene.get_node("%StartButton").pressed.emit()
+			current_scene.get_node("OpeningStory")._show_prompt()
 		7:  # 타이틀 '시작하기' → 선택 로비 (카드 이름: ParentCard0=아빠, 1=엄마 / BabyCard0=아들, 1=딸)
 			check("시작 → 선택 로비", scene_name() == "Lobby")
 			check("기본 선택: 아빠·아들", current_scene.get_node("%ParentCard0").button_pressed and current_scene.get_node("%BabyCard0").button_pressed)

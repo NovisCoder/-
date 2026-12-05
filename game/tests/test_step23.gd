@@ -15,20 +15,8 @@ func _run() -> void:
 	root.add_child(title)
 	current_scene = title
 	title.get_node("%StartButton").pressed.emit()
-	for i in range(4):
-		await process_frame
-	_check(current_scene.name == "Lobby" and not paused, "Title leads directly to family selection")
-	current_scene.get_node("%ParentCard1").button_pressed = true
-	current_scene.get_node("%BabyCard1").button_pressed = true
-	current_scene.get_node("%ParentAppearance2").pressed.emit()
-	current_scene.get_node("%BabyAppearance3").pressed.emit()
-	current_scene.get_node("%BeginButton").pressed.emit()
-	for i in range(4):
-		await process_frame
-	var opening = current_scene.get_node("OpeningStory")
-	_check(opening._parent_art.resource_path.ends_with("mom2_sprite.png")
-		and opening._baby_art.resource_path.ends_with("daughter3_sprite.png"), "Opening uses both selected appearance variants")
-	_check(paused and current_scene.name == "Main", "Opening follows selection and pauses the arena")
+	var opening = title.get_node("OpeningStory")
+	_check(paused and current_scene.name == "Title", "Opening is before character selection")
 	_check(opening.SHOTS.size() >= 12, "Opening has at least twelve illustrated beats")
 	_check(opening._caption.get_theme_constant("line_spacing") >= 12, "Subtitles have readable line spacing")
 	opening._toggle_reading_pause()
@@ -41,8 +29,15 @@ func _run() -> void:
 	for i in range(opening.SHOTS.size()):
 		_check(opening._picture.texture != null, "Opening art shot %d" % (i + 1))
 		opening._next_shot()
+	for i in range(4):
+		await process_frame
+	_check(current_scene.name == "Lobby" and not paused, "Opening leads to the character lobby")
+	current_scene.get_node("%BeginButton").pressed.emit()
+	for i in range(4):
+		await process_frame
+	opening = current_scene.get_node("OpeningStory")
 	_check(opening._prompt.visible and not opening._montage.visible and paused and not gm.parent.can_process(),
-		"The start prompt follows the montage and keeps gameplay paused")
+		"Only the start prompt appears after selection and keeps gameplay paused")
 	var key := InputEventKey.new()
 	key.keycode = KEY_ENTER
 	key.pressed = true

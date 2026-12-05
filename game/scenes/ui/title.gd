@@ -28,4 +28,8 @@ static func _format_time(seconds: float) -> String:
 
 
 func _on_start_pressed() -> void:
-	get_tree().change_scene_to_file(LOBBY_SCENE)
+	var story := preload("res://scenes/ui/opening_story.gd").new()
+	story.name = "OpeningStory"
+	story.completed.connect(func(): get_tree().change_scene_to_file(LOBBY_SCENE), CONNECT_ONE_SHOT)
+	add_child(story)
+	story.begin(self, true)

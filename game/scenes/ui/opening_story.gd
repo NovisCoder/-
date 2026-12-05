@@ -4,20 +4,9 @@ extends CanvasLayer
 const FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
 signal completed
 
-const FAMILY_PLATES := {
-	"night": "family_opening_night",
-	"morning": "storybook_frame",
-	"play": "family_opening_play",
-	"mall": "family_opening_mall",
-	"park": "family_opening_park",
-	"risk_cough": "family_opening_cough",
-	"resolve": "family_opening_cough",
-	"promise": "family_opening_promise",
-}
-
 const SHOTS := [
-	["night", 9.5, "커다란 달이 아기 방 창가에 걸렸어요.\n부모는 아기와 함께 창가에 뜬 달을 바라봤지요.", 1.04],
-	["night", 8.5, "“오늘도 즐거웠니?” 부모가 나직하게 물었어요.\n“내일도 씩씩하게 놀자.” 조용히 속삭였지요.", 1.08],
+	["night", 9.5, "커다란 달이 아기 방 창가에 걸렸어요.\n엄마와 아빠는 잠든 아기의 숨소리를 가만히 들었지요.", 1.04],
+	["night", 8.5, "“오늘도 잘 자는구나.” 엄마가 이불을 덮어 주었어요.\n“내일도 씩씩하게 놀자.” 아빠가 조용히 속삭였지요.", 1.08],
 	["morning", 8.5, "아침 햇살이 이불 위에 내려앉자,\n아기가 두 눈을 뜨고 방긋 웃었어요.", 1.05],
 	["hands", 8.5, "작은 발에 신발을 신기고,\n가족은 나란히 손을 잡고 집을 나섰답니다.", 1.05],
 	["play", 8.5, "놀이터에서는 모래 위에 작은 발자국이 남았어요.\n아기는 뒤를 돌아보고는 까르르 웃었지요.", 1.05],
@@ -25,16 +14,15 @@ const SHOTS := [
 	["park", 8.5, "놀이공원에서는 회전목마가 빙글빙글.\n아기의 웃음도 음악을 따라 빙글빙글 돌았어요.", 1.06],
 	["risk_handle", 7.0, "그런데 아기가 손을 뻗은 손잡이에는\n무엇이 숨어 있었을까요?", 1.08],
 	["risk_sunbeam", 7.0, "햇살 속 먼지가 이리저리 떠다녔어요.\n눈에 보이지 않는 병균도 그 틈에 숨어 있었지요.", 1.08],
-	["risk_cough", 7.0, "콜록, 콜록. 가까이서 기침 소리가 들렸어요.\n부모는 아기 곁에서 걸음을 멈췄답니다.", 1.08],
-	["resolve", 8.5, "부모는 아기에게 한 걸음 다가왔어요.\n“우리 아가가 마음껏 웃고 놀 수 있게 지켜 주자.”", 1.09],
-	["promise", 8.5, "아기는 부모 곁에서 힘차게 발을 내디뎠어요.\n그렇게 우리 가족의 모험이 시작되었답니다.", 1.05],
+	["risk_cough", 7.0, "콜록, 콜록. 가까이서 기침 소리가 들렸어요.\n엄마와 아빠가 동시에 걸음을 멈췄답니다.", 1.08],
+	["resolve", 8.5, "엄마와 아빠는 아기의 손을 꼭 잡았어요.\n“우리 아가가 마음껏 웃고 놀 수 있게 지켜 주자.”", 1.09],
+	["promise", 8.5, "아기는 두 사람의 손을 꼭 쥐고 발을 내디뎠어요.\n그렇게 세 식구의 모험이 시작되었답니다.", 1.05],
 ]
 var _arena: Node
 var _previous_mode: Node.ProcessMode
 var _open := false
 var _ready_to_play := false
-var _parent_art: Texture2D
-var _baby_art: Texture2D
+var _before_lobby := false
 var _index := 0
 var _elapsed := 0.0
 var _reading_paused := false
@@ -47,7 +35,8 @@ var _prompt: Control
 var _start: Button
 
 
-func begin(arena: Node) -> void:
+func begin(arena: Node, before_lobby := false, prompt_only := false) -> void:
+	_before_lobby = before_lobby
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 15
 	_arena = arena
@@ -56,25 +45,10 @@ func begin(arena: Node) -> void:
 	get_tree().paused = true
 	_open = true
 	_build()
-	_load_family()
-	_show_shot()
-
-
-func _load_family() -> void:
-	var art = preload("res://assets/art/game_art.gd")
-	var parent_key := "dad" if GameManager.parent_type == GameManager.ParentType.DAD else "mom"
-	var baby_key := "son" if GameManager.baby_gender == GameManager.BabyGender.SON else "daughter"
-	_parent_art = art.art_texture("%s%d_sprite" % [parent_key, GameManager.parent_variant])
-	_baby_art = art.art_texture("%s%d_sprite" % [baby_key, GameManager.baby_variant])
-	_zoom_material.set_shader_parameter("parent_art", _parent_art)
-	_zoom_material.set_shader_parameter("baby_art", _baby_art)
-
-
-func _family_rect(texture: Texture2D, center: Vector2, height: float) -> Vector4:
-	if texture == null:
-		return Vector4.ZERO
-	var width := height * texture.get_width() / texture.get_height() * (9.0 / 16.0)
-	return Vector4(center.x - width * 0.5, center.y - height, width, height)
+	if prompt_only:
+		_show_prompt()
+	else:
+		_show_shot()
 
 
 func _build() -> void:
@@ -187,17 +161,7 @@ func _show_shot() -> void:
 	_elapsed = 0.0
 	var shot: Array = SHOTS[_index]
 	_zoom_material.set_shader_parameter("focus_uv", shot[4] if shot.size() > 4 else Vector2(0.50, 0.48))
-	var family_plate := FAMILY_PLATES.get(shot[0], "") as String
 	var path := "res://assets/art/first/opening_%s.jpg" % shot[0]
-	if not family_plate.is_empty():
-		path = "res://assets/art/first/%s.jpg" % family_plate
-	var floor_y := 0.81
-	var parent_x := 0.47 if _index % 2 == 0 else 0.55
-	var baby_x := parent_x + (0.12 if _index % 2 == 0 else -0.12)
-	var show_family := not family_plate.is_empty()
-	_zoom_material.set_shader_parameter("parent_rect", _family_rect(_parent_art, Vector2(parent_x, floor_y), 0.38) if show_family else Vector4.ZERO)
-	_zoom_material.set_shader_parameter("baby_rect", _family_rect(_baby_art, Vector2(baby_x, floor_y + 0.02), 0.26) if show_family else Vector4.ZERO)
-	_zoom_material.set_shader_parameter("family_light", Color("#c7b5d9") if shot[0] == "night" else Color.WHITE)
 	_picture.texture = load(path) if ResourceLoader.exists(path) else null
 	_zoom_material.set_shader_parameter("zoom", 1.0)
 	_picture.modulate.a = 0.0
@@ -247,7 +211,10 @@ func _next_shot() -> void:
 
 
 func _show_prompt() -> void:
-
+	if _before_lobby:
+		_ready_to_play = true
+		_finish()
+		return
 	_ready_to_play = true
 	_montage.hide()
 	_prompt.show()
