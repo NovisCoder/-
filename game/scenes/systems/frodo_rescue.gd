@@ -46,8 +46,8 @@ var _interface: Control
 var _status: Label
 var _buttons: Array[Button] = []
 var _gifts: Array[String] = []
-var _whistle := AudioStreamPlayer.new()
-var _rattle := AudioStreamPlayer.new()
+## 강아지 짖음 소리 (힉스필드 효과음: 멀리서 짖음 → 대화 첫 장면, 가까이 짖음 → 짖어! 기술)
+const BARK_FAR := preload("res://assets/audio/sfx/bark_distant.mp3")
 
 @onready var _main := get_parent()
 @onready var _spawner = _main.get_node("EnemySpawner")
@@ -57,11 +57,6 @@ func _ready() -> void:
 	dog.z_index = 3
 	dog.visible = false
 	add_child(dog)
-	_whistle.stream = _make_bark()
-	add_child(_whistle)
-	_rattle.stream = _make_rattle()
-	_rattle.volume_db = -14.0
-	add_child(_rattle)
 	_main.get_node("ExperienceSystem").leveled_up.connect(_on_level)
 	_build_ui()
 
@@ -80,7 +75,7 @@ func _open_scene(chapter: String, done: Callable, gift: Dictionary = {}) -> void
 	intro = preload("res://scenes/ui/frodo_intro.gd").new()
 	intro.finished.connect(done, CONNECT_ONE_SHOT)
 	add_child(intro)
-	intro.begin(_whistle.stream, _main, chapter, gift)
+	intro.begin(BARK_FAR, _main, chapter, gift)
 
 
 func _start_rescue() -> void:
@@ -92,7 +87,7 @@ func _start_rescue() -> void:
 	dog.position = rescue_point
 	_set_dog("frodo_waiting")
 	dog.visible = true
-	_whistle.play()
+	Audio.play("bark_distant")
 	_notice("어디선가 강아지가 짖어요! 표시를 따라 강아지를 구하러 가요.", 5.0)
 
 
@@ -250,12 +245,13 @@ func _follow(target: Node2D, delta: float) -> void:
 				hit = true
 		if hit:
 			_ring = 0.28
-			_whistle.play()
+			Audio.play("bark_alert", -4.0, 0.06)
 			_action_timer = 1.45
 	elif victim and dog.position.distance_to(victim.global_position) <= 34.0:
 		var baby := GameManager.baby as CharacterBase
 		if is_instance_valid(baby):
 			victim.take_damage(baby.stats.attack_damage * (1.0 + gear_bite))
+			Audio.play("frodo_bite", -3.0, 0.06)
 			_ring = 0.18
 			_action_timer = 1.25
 
@@ -286,13 +282,14 @@ func _nearest(point: Vector2, radius: float) -> Enemy:
 
 
 func _deliver_gift() -> void:
+	Audio.play("frodo_fetch")
 	var roll := randf()
 	var gift := ""
 	var art := "frodo_ui_2"
 	var baby := GameManager.baby as CharacterBase
 	if roll < 0.24 and is_instance_valid(baby):
 		baby.heal_fraction(0.24)
-		_rattle.play()
+		Audio.play("w_b_shot_1", -6.0)
 		art = "frodo_gift_0"
 		gift = "딸랑이 · 기분이 좋아져 최대 체력의 24% 회복"
 	elif roll < 0.42 and is_instance_valid(baby):
@@ -338,6 +335,9 @@ func _toggle(index: int) -> void:
 	else:
 		var next := (index + 1) as Skill
 		skill = Skill.NONE if skill == next else next
+	# 기술을 켜면 "멍?" 하고 대답하고, 끄면 아쉬운 듯 "끼잉"
+	var turned_on := fetch_enabled if index == 2 else skill != Skill.NONE
+	Audio.play("bark_curious" if turned_on else "bark_whine", -6.0)
 
 
 func _set_dog(key: String) -> void:
@@ -504,31 +504,3 @@ func _draw() -> void:
 			Color(1.0, 0.73, 0.38, _ring * 2.4), 3.0, true)
 
 
-func _make_bark() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var data := PackedByteArray()
-	data.resize(3200 * 2)
-	for i in range(3200):
-		var t := float(i) / 16000.0
-		var envelope := minf(t * 100.0, 1.0) * exp(-t * 24.0)
-		var sample := (sin(TAU * (340.0 * t - 560.0 * t * t))
-			+ sin(TAU * (610.0 * t - 780.0 * t * t)) * 0.46) * envelope
-		data.encode_s16(i * 2, int(sample * 5600.0))
-	clip.data = data
-	return clip
-
-func _make_rattle() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var data := PackedByteArray()
-	data.resize(5200 * 2)
-	for i in range(5200):
-		var t := float(i) / 16000.0
-		var pulse := exp(-fmod(t, 0.095) * 75.0) * (1.0 - t / 0.325)
-		var sample := sin(TAU * 1200.0 * t) + sin(TAU * 2317.0 * t) * 0.45
-		data.encode_s16(i * 2, int(sample * pulse * 4200.0))
-	clip.data = data
-	return clip

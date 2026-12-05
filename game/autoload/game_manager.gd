@@ -189,6 +189,7 @@ func swap() -> bool:
 	controlled = next
 	current_target = next
 	_swap_cooldown_left = swap_cooldown
+	Audio.play("swap")
 	controlled_changed.emit(controlled)
 	print("[GameManager] 스왑: 조작 = %s" % controlled.name)
 	return true

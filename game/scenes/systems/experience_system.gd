@@ -57,6 +57,7 @@ func debug_level_up() -> void:
 func _on_level_up() -> void:
 	GameManager.level = level
 	print("[레벨업] Lv %d" % level)
+	Audio.play("level_up")
 	leveled_up.emit(level)
 	if upgrade_manager:
 		upgrade_manager.request_choice(level)

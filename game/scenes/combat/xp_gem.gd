@@ -24,6 +24,7 @@ func _physics_process(delta: float) -> void:
 	if distance < 16.0:
 		if _experience_system:
 			_experience_system.add_xp(value)
+		Audio.play("gem_pickup", 0.0, 0.12)
 		queue_free()
 		return
 	if distance < magnet_radius:

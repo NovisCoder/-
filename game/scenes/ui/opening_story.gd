@@ -24,6 +24,8 @@ var _open := false
 var _ready_to_play := false
 var _before_lobby := false
 var _index := 0
+var _duration := 0.0
+const VOICES := preload("res://scenes/ui/voice_bank.gd")
 var _elapsed := 0.0
 var _reading_paused := false
 var _pause_button: Button
@@ -48,6 +50,7 @@ func begin(arena: Node, before_lobby := false, prompt_only := false) -> void:
 	if prompt_only:
 		_show_prompt()
 	else:
+		Audio.music("opening")
 		_show_shot()
 
 
@@ -166,6 +169,8 @@ func _show_shot() -> void:
 	_zoom_material.set_shader_parameter("zoom", 1.0)
 	_picture.modulate.a = 0.0
 	_caption.text = shot[2]
+	# 나레이션이 장면보다 길면 장면을 목소리 길이에 맞춰 늘림
+	_duration = maxf(float(shot[1]), Audio.voice(VOICES.opening_path(_index)) + 1.0)
 
 
 func _process(delta: float) -> void:
@@ -177,7 +182,7 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	var shot: Array = SHOTS[_index]
-	var duration: float = shot[1]
+	var duration := _duration
 	_zoom_material.set_shader_parameter("zoom", lerpf(1.0, float(shot[3]), clampf(_elapsed / duration, 0.0, 1.0)))
 	_picture.modulate.a = clampf(minf(_elapsed / 0.72, (duration - _elapsed) / 0.60), 0.0, 1.0)
 	if _elapsed >= duration:
@@ -203,6 +208,7 @@ func _input(event: InputEvent) -> void:
 func _toggle_reading_pause() -> void:
 	_reading_paused = not _reading_paused
 	_pause_button.text = "계속 보기" if _reading_paused else "일시정지"
+	Audio.pause_voice(_reading_paused)
 
 
 func _next_shot() -> void:
@@ -211,6 +217,8 @@ func _next_shot() -> void:
 
 
 func _show_prompt() -> void:
+	Audio.stop_voice()
+	Audio.music("title" if _before_lobby else "play")
 	if _before_lobby:
 		_ready_to_play = true
 		_finish()

@@ -88,6 +88,7 @@ func _physics_process(delta: float) -> void:
 			if _frodo.stage == FRODO.Stage.ALLY and GameManager.is_parent_active() and not GameManager.is_transitioning and GameManager.level >= event.level:
 				marker = target.global_position + Vector2(-570 if target.global_position.x > 0 else 570, -330 if target.global_position.y > 0 else 330)
 				phase = Phase.GUIDE
+				Audio.play("boss_warning")
 				_story(event, "warning")
 		Phase.GUIDE:
 			var offset: Vector2 = marker - target.global_position
@@ -148,6 +149,8 @@ func _spawn(event: Dictionary) -> void:
 	boss.add_to_group("active_rescue_boss")
 	_spawner.set_boss_encounter(true)
 	boss.died.connect(_defeated, CONNECT_ONE_SHOT)
+	Audio.play("boss_appear")
+	Audio.music("boss")
 	var nameplate := _ink_label(event.name, 16)
 	nameplate.add_theme_color_override("font_color", Color("#fff4db"))
 	nameplate.add_theme_color_override("font_outline_color", Color("#512a33"))
@@ -158,6 +161,8 @@ func _spawn(event: Dictionary) -> void:
 
 
 func _defeated(_enemy: Enemy) -> void:
+	Audio.play("boss_defeat")
+	Audio.music("play" if GameManager.is_parent_active() else "baby_alone")
 	_spawner.set_boss_encounter(false)
 	_hud.hide()
 	_hp.hide()
@@ -165,6 +170,7 @@ func _defeated(_enemy: Enemy) -> void:
 
 
 func _show_reward(event: Dictionary) -> void:
+	Audio.play("reward")
 	_reward = CanvasLayer.new()
 	_reward.layer = 22
 	_reward.process_mode = Node.PROCESS_MODE_ALWAYS

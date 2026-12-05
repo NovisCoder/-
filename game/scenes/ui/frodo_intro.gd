@@ -23,7 +23,7 @@ var _pointing_outline := Line2D.new()
 var _chapter := "intro"
 var _backdrop_path := BACKDROP
 var _bark := AudioStreamPlayer.new()
-var _coo := AudioStreamPlayer.new()
+const VOICES := preload("res://scenes/ui/voice_bank.gd")
 
 
 func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dictionary = {}, custom_beats: Array[Dictionary] = [], backdrop_path := "") -> void:
@@ -37,10 +37,8 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
 	_bark.stream = bark_clip
+	_bark.bus = "Sfx"
 	add_child(_bark)
-	_coo.stream = _make_coo()
-	_coo.volume_db = -12.0
-	add_child(_coo)
 	var parent_word := "아빠" if GameManager.parent_type == GameManager.ParentType.DAD else "엄마"
 	_beats = [
 		{"speaker": "어딘가에서", "text": "…멍!  멍!", "voice": 0, "sound": true},
@@ -249,11 +247,14 @@ func _show_beat() -> void:
 	_parent_picture.modulate = Color.WHITE if voice == 1 else Color(0.78, 0.71, 0.73, 1.0)
 	_baby_picture.modulate = Color.WHITE if voice == 2 else Color(0.78, 0.71, 0.73, 1.0)
 	_baby_picture.offset_top = -10.0 if voice == 2 else 0.0
-	if beat.get("sound", false):
-		_bark.play()
-	elif voice == 2 and not beat.get("silent", false):
-		_coo.pitch_scale = 1.2 if _index == _beats.size() - 1 else 0.92
-		_coo.play()
+	# 나레이션·부모·보스는 녹음한 목소리, 아기·프로도는 옹알이·짖는 소리 (voice_bank.gd)
+	var clip := VOICES.path_for(beat, GameManager.parent_type == GameManager.ParentType.DAD)
+	if not clip.is_empty():
+		Audio.voice(clip)
+	else:
+		Audio.stop_voice()
+		if beat.get("sound", false) and _bark.stream:
+			_bark.play()
 	_next.text = ({"intro": "찾으러 가기", "found": "구출하기", "boss_warning": "표시 따라가기", "boss_encounter": "전투 시작", "reunion": "프로도와 함께", "skills": "게임 계속"}.get(_chapter, "계속") if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
 
 
@@ -296,9 +297,11 @@ func _advance() -> void:
 	if not _open:
 		return
 	_index += 1
+	Audio.play("page_turn")
 	if _index < _beats.size():
 		_show_beat()
 		return
+	Audio.stop_voice()
 	_open = false
 	_next.disabled = true
 	if is_instance_valid(_gameplay):
@@ -307,18 +310,3 @@ func _advance() -> void:
 	finished.emit()
 	queue_free()
 
-func _make_coo() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var data := PackedByteArray()
-	data.resize(7600 * 2)
-	for i in range(7600):
-		var t := float(i) / 16000.0
-		var syllable := fmod(t, 0.24)
-		var envelope := pow(sin(PI * clampf(syllable / 0.24, 0.0, 1.0)), 2.0)
-		var phase := TAU * (325.0 * t + 38.0 * t * t)
-		var sample := (sin(phase) * 0.72 + sin(phase * 2.0) * 0.18 + sin(phase * 3.0) * 0.10)
-		data.encode_s16(i * 2, int(sample * envelope * 10600.0))
-	clip.data = data
-	return clip

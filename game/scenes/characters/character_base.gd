@@ -439,6 +439,7 @@ func take_damage(amount: float) -> bool:
 	hp = maxf(hp - final_damage, 0.0)
 	hp_changed.emit(hp, stats.max_hp)
 	_flash()
+	Audio.play("baby_hurt" if self == GameManager.baby else "parent_hurt", 0.0, 0.06)
 	damaged.emit(final_damage)
 	print("[%s] 피해 %.0f → HP %.0f / %.0f" % [name, final_damage, hp, stats.max_hp])
 

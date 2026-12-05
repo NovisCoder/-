@@ -19,6 +19,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _fire():
 		_cooldown = data.at(data.cooldown, level)
+		Audio.weapon(data.id, level)  # 레벨이 오르면 더 화려한 소리 (autoload/audio.gd)
 
 
 ## 쏘기. 실제로 쐈으면 true (적이 없어서 못 쐈으면 false → 다음 프레임에 다시 시도)

@@ -167,7 +167,10 @@ func _process(_delta: float) -> void:
 		xp_bar.max_value = experience.xp_needed()
 		xp_bar.value = experience.xp
 	kills_label.text = "처치 %d" % GameManager.kills
-	gold_label.text = "골드 %d" % GameManager.get_gold()
+	var gold_text := "골드 %d" % GameManager.get_gold()
+	if gold_text != gold_label.text and GameManager.get_gold() > 0:
+		Audio.play("gold")
+	gold_label.text = gold_text
 
 	_update_weapons(parent, baby, parent_word)
 
