@@ -224,6 +224,16 @@ func _process(delta: float) -> bool:
 		var rescue = main.get_node_or_null("FrodoRescue")
 		if rescue and is_instance_valid(rescue.intro) and paused and not rescue.intro.is_queued_for_deletion():
 			rescue.intro._advance()
+		# 보스 경고·조우 대화는 넘기고, 격파 보상 창은 항상 첫 장비를 고름 (시드 재현성을 위해 고정 선택)
+		var bosses = main.get_node_or_null("FamilyBosses")
+		if bosses and paused:
+			var dialogue = bosses._dialogue
+			if is_instance_valid(dialogue) and not dialogue.is_queued_for_deletion():
+				dialogue._advance()
+			elif bosses.is_showing_reward():
+				var choices: Array = bosses._reward.find_children("*", "Button", true, false)
+				if not choices.is_empty():
+					choices[0].pressed.emit()
 	_pd_seen += 1
 	var ts := Engine.time_scale
 	if _pd_seen <= 1 or ts <= 0.0 or not is_equal_approx(ts, _scale_at_frame_start):

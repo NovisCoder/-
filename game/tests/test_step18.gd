@@ -58,6 +58,8 @@ func key(code: Key) -> void:
 		e.keycode = code
 		e.pressed = pressed
 		Input.parse_input_event(e)
+	# 대기 중인 입력을 바로 전달: 기기 부하로 물리 틱이 몰려도 정해진 프레임 뒤 점검이 입력보다 먼저 오지 않게 함
+	Input.flush_buffered_events()
 
 func make_enemy(pos: Vector2, contact: float, hp := 999999.0) -> Node2D:
 	var d: EnemyData = (load("res://data/enemies/cold_virus.tres") as EnemyData).duplicate()
