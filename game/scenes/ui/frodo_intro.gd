@@ -185,8 +185,8 @@ func _build() -> void:
 	var parchment := StyleBoxTexture.new()
 	parchment.texture = preload("res://assets/art/first/watercolor_action_ribbon.png")
 	parchment.modulate_color = Color(1.0, 0.98, 0.94, 0.96)
-	parchment.content_margin_left = 38
-	parchment.content_margin_right = 38
+	parchment.content_margin_left = 72
+	parchment.content_margin_right = 72
 	parchment.content_margin_top = 26
 	parchment.content_margin_bottom = 23
 	panel.add_theme_stylebox_override("panel", parchment)
@@ -206,6 +206,8 @@ func _build() -> void:
 	_caption = RichTextLabel.new()
 	_caption.bbcode_enabled = true
 	_caption.fit_content = true
+	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_caption.scroll_active = false
 	_caption.add_theme_color_override("default_color", Color("#473035"))
 	_caption.add_theme_font_size_override("normal_font_size", 23)
