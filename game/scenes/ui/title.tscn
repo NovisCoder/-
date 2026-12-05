@@ -2,14 +2,44 @@
 
 [ext_resource type="Script" path="res://scenes/ui/title.gd" id="1_title"]
 [ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Bold.ttf" id="2_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/NanumGothic-Regular.ttf" id="3_regular"]
 [ext_resource type="Theme" path="res://assets/ui_theme.tres" id="9_theme"]
 [ext_resource type="Script" path="res://scenes/ui/display_settings.gd" id="10_display"]
 [ext_resource type="Script" path="res://assets/draft/title_garden.gd" id="11_garden"]
 [ext_resource type="Texture2D" path="res://assets/art/nursery_reference.jpg" id="12_nursery"]
+[ext_resource type="Texture2D" path="res://assets/art/first/watercolor_shield.png" id="13_emblem"]
 
-[ext_resource type="Texture2D" path="res://assets/art/first/storybook_ui_1.png" id="13_shield"]
+[sub_resource type="FontVariation" id="TitleFace"]
+base_font = ExtResource("3_regular")
+spacing_glyph = 6
 
-[ext_resource type="Script" path="res://scenes/ui/reset_records.gd" id="20_reset"]
+[sub_resource type="FontVariation" id="TaglineFace"]
+base_font = ExtResource("3_regular")
+spacing_glyph = 7
+
+[sub_resource type="StyleBoxFlat" id="Wash"]
+bg_color = Color(0.17, 0.1, 0.12, 0.38)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+content_margin_left = 22.0
+content_margin_top = 16.0
+content_margin_right = 22.0
+content_margin_bottom = 16.0
+shadow_color = Color(0.12, 0.06, 0.08, 0.2)
+shadow_size = 18
+
+[sub_resource type="StyleBoxFlat" id="Strip"]
+bg_color = Color(0.17, 0.1, 0.12, 0.34)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
 
 [node name="Title" type="Control"]
 theme = ExtResource("9_theme")
@@ -35,95 +65,160 @@ illustration = ExtResource("12_nursery")
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = -1
+anchor_left = 0.42
+anchor_top = 0.03
+anchor_right = 0.95
+anchor_bottom = 0.84
 grow_horizontal = 2
 grow_vertical = 2
-
-[node name="TitlePaper" type="Panel" parent="Center"]
-custom_minimum_size = Vector2(590, 480)
-layout_mode = 2
 mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
-[node name="FamilyEmblem" type="TextureRect" parent="Center/VBox"]
-custom_minimum_size = Vector2(62, 62)
+[node name="TitleLogo" type="TextureRect" parent="Center/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(560, 170)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
-texture = ExtResource("13_shield")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="Center/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.27, 0.15, 0.18, 1)
-theme_override_fonts/font = ExtResource("2_bold")
-theme_override_font_sizes/font_size = 64
+theme_override_colors/font_color = Color(1, 0.97, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.36, 0.22, 0.17, 0.7)
+theme_override_colors/font_shadow_color = Color(0.25, 0.12, 0.08, 0.3)
+theme_override_constants/outline_size = 3
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 0
+theme_override_constants/shadow_outline_size = 10
+theme_override_fonts/font = SubResource("TitleFace")
+theme_override_font_sizes/font_size = 92
 text = "아기를 지켜라"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Center/VBox"]
+[node name="Tagline" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.34, 0.24, 0.23, 1)
-theme_override_constants/line_spacing = 8
-theme_override_font_sizes/font_size = 20
-text = "부모는 아이를 지키는 우산입니다.\n그리고 아기도 생각보다 강해요."
+theme_override_colors/font_color = Color(1, 0.9, 0.7, 1)
+theme_override_colors/font_shadow_color = Color(0.22, 0.11, 0.08, 0.6)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 0
+theme_override_constants/shadow_outline_size = 5
+theme_override_fonts/font = SubResource("TaglineFace")
+theme_override_font_sizes/font_size = 15
+text = "PROTECT THE BABY"
 horizontal_alignment = 1
 
-[node name="RecordLabel" type="Label" parent="Center/VBox"]
-unique_name_in_owner = true
+[node name="Emblem" type="TextureRect" parent="Center/VBox"]
+custom_minimum_size = Vector2(54, 54)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.48, 0.27, 0.16, 1)
-theme_override_font_sizes/font_size = 17
-text = "아직 기록이 없어요."
-horizontal_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("13_emblem")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Spacer" type="Control" parent="Center/VBox"]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
+mouse_filter = 2
 
 [node name="StartButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 64)
+custom_minimum_size = Vector2(300, 60)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_fonts/font = ExtResource("2_bold")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "시작하기"
 
-[node name="HelpLabel" type="Label" parent="Center/VBox"]
+[node name="RecordsButton" type="Button" parent="Center/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 44)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.34, 0.24, 0.23, 1)
-theme_override_font_sizes/font_size = 16
-text = "오프닝을 본 뒤 부모와 아기를 골라요.\n이동: WASD / 방향키 · 공격: 자동 · 교대: Q"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 19
+text = "점수 보기"
 
 [node name="DisplaySettingsButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 44)
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 19
 text = "화면 설정"
+
+[node name="Story" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.06
+anchor_bottom = 0.06
+offset_left = 34.0
+offset_right = 404.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Wash")
+
+[node name="Lines" type="VBoxContainer" parent="Story"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Subtitle" type="Label" parent="Story/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.88, 1)
+theme_override_colors/font_shadow_color = Color(0.1, 0.05, 0.06, 0.5)
+theme_override_constants/line_spacing = 10
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("3_regular")
+theme_override_font_sizes/font_size = 19
+text = "부모는 아이를 지키는 우산입니다.
+그리고 아기도 생각보다 강해요."
+
+[node name="Rule" type="ColorRect" parent="Story/Lines"]
+custom_minimum_size = Vector2(56, 2)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+color = Color(1, 0.84, 0.55, 0.75)
+
+[node name="RecordLabel" type="Label" parent="Story/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.52, 1)
+theme_override_colors/font_shadow_color = Color(0.1, 0.05, 0.06, 0.5)
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("3_regular")
+theme_override_font_sizes/font_size = 16
+text = "아직 기록이 없어요."
+autowrap_mode = 3
+
+[node name="KeyGuide" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -62.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Strip")
+
+[node name="Rows" type="HBoxContainer" parent="KeyGuide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
 
 [node name="DisplaySettings" type="AcceptDialog" parent="."]
 visible = false
 theme = ExtResource("9_theme")
 script = ExtResource("10_display")
-
-[node name="ResetRecords" type="Button" parent="."]
-layout_mode = 1
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -172.0
-offset_top = -62.0
-offset_right = -18.0
-offset_bottom = -17.0
-grow_horizontal = 0
-grow_vertical = 0
-script = ExtResource("20_reset")

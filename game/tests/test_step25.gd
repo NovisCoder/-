@@ -31,8 +31,15 @@ func run() -> void:
 		"Reset clears records and preserves gold after reloading")
 	change_scene_to_file("res://scenes/ui/title.tscn")
 	await scene_changed
-	var reset := current_scene.get_node("ResetRecords")
-	check(reset.text == "기록 초기화", "Title displays a reset button")
+	var buttons: Array = ["%StartButton", "%RecordsButton", "%DisplaySettingsButton"].map(
+		func(path): return current_scene.get_node(path).text)
+	check(buttons == ["시작하기", "점수 보기", "화면 설정"], "Title offers start, records and display buttons")
+	check(current_scene.get_node_or_null("ResetRecords") == null, "Title itself has no reset button")
+	current_scene.get_node("%RecordsButton").pressed.emit()
+	await process_frame
+	var reset := current_scene.find_child("ResetRecords", true, false)
+	check(current_scene.get_node("Records")._view == "records" and reset != null and reset.text == "기록 초기화",
+		"Records page from the title offers a reset button")
 	reset.pressed.emit()
 	await process_frame
 	check(reset.get_child(0) is ConfirmationDialog and save.total_gold == 15, "Reset asks for confirmation")

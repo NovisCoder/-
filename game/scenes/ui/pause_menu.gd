@@ -9,6 +9,7 @@ const ART := preload("res://assets/art/game_art.gd")
 const PORTRAITS := preload("res://scenes/ui/lobby_assets.gd")
 const FRODO := preload("res://scenes/systems/frodo_rescue.gd")
 const TITLE := "res://scenes/ui/title.tscn"
+const RESET_RECORDS := preload("res://scenes/ui/reset_records.gd")
 const INK := Color("#422d34")
 const MUTED := Color("#68493f")
 const SKILL_ART := ["watercolor_heart", "watercolor_star", "watercolor_shield", "watercolor_paw", "storybook_ui_2"]
@@ -20,6 +21,8 @@ var _page: VBoxContainer
 var _view := ""
 var _sort := 0
 var _paused_here := false
+## 타이틀에서 연 점수 화면에만 기록 초기화 버튼을 보여 줌
+var allow_reset := false
 
 
 func _ready() -> void:
@@ -275,8 +278,21 @@ func show_records() -> void:
 	_page.add_child(_label("점수 = 생존 1초당 1점 + 처치당 10점 + 도달 레벨당 100점", 15, MUTED))
 	if _arena:
 		_action(_page, "돌아가기", _show_menu).grab_focus()
-	else:
-		_action(_page, "닫기", _close).grab_focus()
+		return
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	_page.add_child(buttons)
+	var close := _action(buttons, "닫기", _close)
+	close.custom_minimum_size.x = 180
+	if allow_reset:
+		var reset := Button.new()
+		reset.name = "ResetRecords"
+		reset.set_script(RESET_RECORDS)
+		reset.custom_minimum_size = Vector2(180, 42)
+		reset.add_theme_font_size_override("font_size", 18)
+		buttons.add_child(reset)
+	close.grab_focus()
 
 
 func _select_sort(index: int) -> void:

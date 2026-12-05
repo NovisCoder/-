@@ -21,11 +21,15 @@ func _verify() -> void:
 		var bounds := title_screen.get_viewport_rect()
 		var start: Button = title_screen.get_node("%StartButton")
 		var settings: Button = title_screen.get_node("%DisplaySettingsButton")
-		var help: Label = title_screen.get_node("Center/VBox/HelpLabel")
-		_check(root.size == output and bounds.encloses(start.get_global_rect())
-			and bounds.encloses(settings.get_global_rect()) and bounds.encloses(help.get_global_rect())
-			and help.get_visible_line_count() == 2 and start.has_focus()
-			and not settings.get_global_rect().intersects(help.get_global_rect()),
+		var records: Button = title_screen.get_node("%RecordsButton")
+		var keys: Control = title_screen.get_node("KeyGuide")
+		var story: Control = title_screen.get_node("Story")
+		var menu := start.get_global_rect().merge(records.get_global_rect()).merge(settings.get_global_rect())
+		_check(root.size == output and bounds.encloses(menu)
+			and bounds.encloses(keys.get_global_rect()) and bounds.encloses(story.get_global_rect())
+			and start.has_focus()
+			and not menu.intersects(keys.get_global_rect()) and not menu.intersects(story.get_global_rect())
+			and not keys.get_global_rect().intersects(story.get_global_rect()),
 			"Title controls fit %d × %d" % [output.x, output.y])
 
 	var available := DisplaySettings.available_resolutions(Vector2i(2560, 1440))
