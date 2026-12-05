@@ -54,6 +54,7 @@ var _pending_levels: Array[int] = []
 var weapons: Dictionary = {}
 ## 공격형 칸을 고른 횟수 (부모·아기 따로)
 var _attack_picks: Dictionary = {}
+var _learned: Dictionary = {}
 
 ## 유산 기능 켜기/끄기 (테스트용. 끄면 부모가 쓰러져도 유산 창이 열리지 않음)
 @export var inheritance_enabled: bool = true
@@ -103,6 +104,9 @@ func _baby_due(lv: int) -> bool:
 
 ## 대기 중인 성장 선택을 하나 엽니다.
 func _open_next() -> void:
+	var pause_menu := get_parent().get_node_or_null("PauseMenu")
+	if pause_menu and pause_menu.is_pausing_game():
+		return
 	if level_up_ui == null or level_up_ui.is_open:
 		return
 	if grief_popup and grief_popup.is_showing:
@@ -223,6 +227,10 @@ func apply(data: UpgradeData) -> void:
 		if data.effect in [UpgradeData.Effect.ADD, UpgradeData.Effect.MULTIPLY, UpgradeData.Effect.SPECIAL]:
 			_parent_picks.append(data)
 
+	if data.effect not in [UpgradeData.Effect.WEAPON, UpgradeData.Effect.HEAL]:
+		var entries: Dictionary = _learned.get(data.owner, {})
+		entries[data.title] = {"title": data.title, "detail": data.description, "branch": data.branch, "tier": data.tier}
+		_learned[data.owner] = entries
 	match data.effect:
 		UpgradeData.Effect.ADD:
 			character.add_stat(data.stat, data.value)
@@ -235,6 +243,23 @@ func apply(data: UpgradeData) -> void:
 			print("  특별 능력 '%s' 얻음 (동작은 special_abilities.gd)" % data.special_id)
 		UpgradeData.Effect.WEAPON:
 			character.add_weapon(weapons[data.special_id])
+
+
+func learned_skills(owner: UpgradeData.Owner, character: CharacterBase) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for value in _learned.get(owner, {}).values():
+		entries.append(value)
+	for weapon: WeaponData in weapons.values():
+		if weapon.weapon_script == null and weapon.owner != owner:
+			continue
+		var rank := character.get_weapon_level(weapon)
+		if rank > 0:
+			entries.append({"title": weapon.title, "detail": weapon.at(weapon.descriptions, rank),
+				"branch": UpgradeData.Branch.ATTACK, "tier": rank})
+	if owner == UpgradeData.Owner.BABY and not GameManager.inherited.is_empty():
+		entries.append({"title": "유산 · " + GameManager.inherited, "detail": "부모에게 물려받은 능력",
+			"branch": UpgradeData.Branch.GUARD, "tier": 0})
+	return entries
 
 
 ## 방향별로 받은 단계 (테스트·화면 표시용). 공격형은 고른 횟수.

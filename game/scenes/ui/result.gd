@@ -43,15 +43,43 @@ func _ready() -> void:
 		baby_line.text += "   (유산: %s)" % inherited
 	total_line.text = "총 생존 시간 %s   ·   처치한 적 %d   ·   레벨 %d" % [format_time(total_time), kills, level]
 	gold_line.text = "골드 +%d   (모은 골드 %d)" % [result.get("gold", 0), SaveManager.total_gold]
+	var score: int = result.get("score", 0)
+	var attempts := SaveManager.history
+	var score_line := Label.new()
+	score_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_line.add_theme_font_size_override("font_size", 24)
+	score_line.add_theme_color_override("font_color", Color("#422d34"))
+	score_line.text = "%s점%s" % [score, " · 새 최고 점수!" if result.get("new_best_score", false) else ""]
+	if result.has("attempt") and attempts.size() >= 2:
+		var previous := attempts[attempts.size() - 2]
+		score_line.text += "   ·   지난 판 대비 %+.1f초 / 레벨 %+d" % [total_time - float(previous.total_time), level - int(previous.level)]
+	page.add_child(score_line)
+	page.move_child(score_line, total_line.get_index() + 1)
 	var best_text := "최고 기록 %s   ·   아기 최고 %s" % [format_time(SaveManager.best_time), format_time(SaveManager.best_baby_time)]
 	if result.get("new_best_time", false):
 		best_text = "새 최고 기록!   " + best_text
 	elif result.get("new_best_baby", false):
 		best_text = "아기 새 기록!   " + best_text
-	best_line.text = best_text
+	best_line.text = best_text + ("   ·   새 최고 레벨!" if result.get("new_best_level", false) else "")
 
 	retry_button.pressed.connect(_on_retry_pressed)
 	title_button.pressed.connect(_on_title_pressed)
+	var records := preload("res://scenes/ui/pause_menu.gd").new()
+	add_child(records)
+	var rank_button := Button.new()
+	rank_button.text = "내 순위 보기"
+	rank_button.custom_minimum_size = Vector2(160, 58)
+	rank_button.add_theme_font_size_override("font_size", 22)
+	rank_button.pressed.connect(func():
+		for button in [retry_button, rank_button, title_button]:
+			button.focus_mode = Control.FOCUS_NONE
+		records.show_records())
+	records.closed.connect(func():
+		for button in [retry_button, rank_button, title_button]:
+			button.focus_mode = Control.FOCUS_ALL
+		rank_button.grab_focus())
+	title_button.get_parent().add_child(rank_button)
+	rank_button.get_parent().move_child(rank_button, 1)
 	retry_button.grab_focus()
 
 
