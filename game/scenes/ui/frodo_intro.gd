@@ -50,7 +50,7 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 			_beats = [
 				{"speaker": "아기", "text": "아! 저어! [color=#9b5449]아기가 손가락으로 저 앞을 가리켜요.[/color]", "voice": 2},
 				{"speaker": parent_word, "text": "저기 있구나! 어서 가서 우리 강아지를 구해주자, 아가야!", "voice": 1},
-				{"speaker": "수족구 바이러스", "text": "히히… 여기까지 찾아왔다고? [color=#9b5449]보스가 음흉한 미소를 지어요.[/color]", "voice": 3, "art": "hfmd_grin"},
+				{"speaker": "독감 바이러스", "text": "히히… 여기까지 찾아왔다고? [color=#9b5449]보스가 음흉한 미소를 지어요.[/color]", "voice": 3, "art": "influenza_boss"},
 				{"speaker": "강아지", "text": "끼잉… [color=#9b5449]강아지가 눈썹과 꼬리를 축 늘어뜨리고 도움을 구하듯 바라봐요.[/color]", "voice": 3, "art": "frodo_waiting"},
 			]
 		"reunion":
@@ -236,7 +236,7 @@ func _show_beat() -> void:
 		var art := preload("res://assets/art/game_art.gd")
 		_guest.texture = art.art_texture(art_key)
 		if not _guest.texture:
-			_guest.texture = art.art_texture("hfmd_boss" if art_key == "hfmd_grin" else "frodo")
+			_guest.texture = art.art_texture("hfmd_grin" if art_key == "influenza_boss" else "frodo")
 	_parent_picture.modulate = Color.WHITE if voice == 1 else Color(0.78, 0.71, 0.73, 1.0)
 	_baby_picture.modulate = Color.WHITE if voice == 2 else Color(0.78, 0.71, 0.73, 1.0)
 	_baby_picture.offset_top = -10.0 if voice == 2 else 0.0

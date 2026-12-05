@@ -1,0 +1,50 @@
+[
+  {
+    "asset": "influenza_boss",
+    "model": "seedream_v5_pro",
+    "job_id": "72a70a22-bcb8-467b-8b52-02cb63e73829",
+    "references": [
+      "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+    ]
+  },
+  {
+    "asset": "malaria_boss",
+    "model": "seedream_v5_pro",
+    "job_id": "6c837f84-b917-4a15-8b19-21f76f55ce1d",
+    "references": [
+      "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+    ]
+  },
+  {
+    "asset": "hfmd_encounter_boss",
+    "model": "seedream_v5_pro",
+    "job_id": "9765eda7-e0ce-4ab2-9805-dd6a80a9dcd8",
+    "references": [
+      "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+    ]
+  },
+  {
+    "asset": "tobacco_boss",
+    "model": "seedream_v5_pro",
+    "job_id": "feb23686-57c0-40c0-8b86-46469d20d261",
+    "references": [
+      "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+    ]
+  },
+  {
+    "asset": "rsv_boss",
+    "model": "seedream_v5_pro",
+    "job_id": "0bdd6ff1-8865-4812-8caa-0353704d2e2e",
+    "references": [
+      "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+    ]
+  },
+  {
+    "asset": "pneumonia_boss",
+    "model": "seedream_v5_pro",
+    "job_id": "30835dd2-dbf6-48cf-9c77-e48afcdb0be8",
+    "references": [
+      "e401ba91-cb4c-4a3f-aede-5b07cb59a0e4"
+    ]
+  }
+]

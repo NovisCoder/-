@@ -62,6 +62,8 @@ func _run() -> void:
 	gm.parent.global_position = rescue.rescue_point
 	rescue._physics_process(0.0)
 	_check(is_instance_valid(rescue.boss) and rescue.boss.data.max_hp >= 200.0, "Boss spawns at rescue site")
+	_check(rescue.boss.data.display_name == "독감 바이러스"
+		and ResourceLoader.exists("res://assets/art/first/influenza_boss.png"), "Rescue boss uses the influenza name and dedicated art")
 	_check(paused and rescue.stage == rescue.Stage.FOUND, "Discovery stops play and turns the beacon off")
 	var discovery = rescue.intro
 	for i in range(4):

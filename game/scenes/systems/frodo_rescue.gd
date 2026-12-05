@@ -2,7 +2,7 @@ extends Node2D
 ## One rescue per run. Frodo is a visual ally with no hurtbox.
 
 const Art = preload("res://assets/art/game_art.gd")
-const BOSS := preload("res://data/enemies/hfmd_boss.tres")
+const BOSS := preload("res://data/enemies/influenza_boss.tres")
 const RESCUE_LEVEL := 6
 const FETCH_COOLDOWN := 20.0
 const GIFTS := ["별 리본", "포근한 코트", "작은 운동화", "달 모양 장난감"]
@@ -432,7 +432,7 @@ func _build_boss_hud(layer: CanvasLayer) -> void:
 	_boss_bar.add_theme_stylebox_override("fill", fill)
 	panel.add_child(_boss_bar)
 	_warning = Label.new()
-	_warning.text = "수족구 바이러스 등장!"
+	_warning.text = "%s 등장!" % BOSS.display_name
 	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -460,7 +460,7 @@ func _update_ui(target: Node2D) -> void:
 	if _boss_panel.visible:
 		_boss_bar.max_value = boss.data.max_hp * boss.hp_multiplier
 		_boss_bar.value = boss.hp
-		_boss_text.text = "수족구 바이러스   %d / %d" % [ceili(boss.hp), ceili(_boss_bar.max_value)]
+		_boss_text.text = "%s   %d / %d" % [boss.data.display_name, ceili(boss.hp), ceili(_boss_bar.max_value)]
 	var basic := "강아지까지 %d m" % roundi(target.global_position.distance_to(rescue_point) / 10.0)
 	if stage == Stage.ALLY:
 		basic = "프로도 · 선물 %d개" % _gifts.size()

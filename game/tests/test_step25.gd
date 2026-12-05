@@ -65,6 +65,8 @@ func run() -> void:
 		check(paused and bosses.phase == bosses.Phase.FIGHT and not bosses._hud.visible, "Approaching opens encounter dialogue")
 		await advance(bosses._dialogue)
 		check(is_instance_valid(bosses.boss) and bosses.boss.data.display_name == entry.name, "Dialogue completion spawns the correct boss")
+		check(bosses.boss.data.get_meta("art_key") == entry.art
+			and ResourceLoader.exists("res://assets/art/first/%s.png" % entry.art), "Boss has its own art in dialogue and combat")
 		bosses.boss.take_damage(1000000.0)
 		bosses._physics_process(0.0)
 		check(paused and bosses.phase == bosses.Phase.REWARD and entry.loot.size() == 3, "Defeat offers three rewards")

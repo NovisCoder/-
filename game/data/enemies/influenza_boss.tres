@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_data")
-display_name = "수족구 바이러스"
+display_name = "독감 바이러스"
 max_hp = 220.0
 move_speed = 81.0
 contact_damage = 26.0
