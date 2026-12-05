@@ -15,6 +15,12 @@ var intro_pending := false
 var intro: CanvasLayer
 var skill := Skill.NONE
 var fetch_enabled := false
+var gear: Array[Dictionary] = []
+var gear_speed := 0.0
+var gear_bite := 0.0
+var gear_bark_range := 0.0
+var gear_bark_force := 0.0
+var gear_fetch_reduction := 0.0
 var fetch_remaining := 0.0
 var away_remaining := 0.0
 var rescue_point := Vector2.ZERO
@@ -211,7 +217,7 @@ func _follow(target: Node2D, delta: float) -> void:
 			_deliver_gift()
 		return
 	if fetch_enabled and fetch_remaining <= 0.0:
-		fetch_remaining = FETCH_COOLDOWN
+		fetch_remaining = maxf(8.0, FETCH_COOLDOWN - gear_fetch_reduction)
 		away_remaining = 4.0
 		_fetch_direction = Vector2.from_angle(_clock)
 		_notice("프로도가 선물을 찾으러 갔어요.", 3.0)
@@ -230,7 +236,7 @@ func _follow(target: Node2D, delta: float) -> void:
 		if victim:
 			destination = victim.global_position
 	var previous := dog.position
-	dog.position = previous.move_toward(destination, 255.0 * delta)
+	dog.position = previous.move_toward(destination, (255.0 + gear_speed) * delta)
 	if absf(dog.position.x - previous.x) > 0.5:
 		dog.flip_h = dog.position.x < previous.x
 	dog.rotation = sin(_clock * 21.0) * 0.095
@@ -239,8 +245,8 @@ func _follow(target: Node2D, delta: float) -> void:
 	if skill == Skill.BARK:
 		var hit := false
 		for enemy in get_tree().get_nodes_in_group("enemies"):
-			if enemy.global_position.distance_to(dog.position) <= 92.0:
-				enemy.apply_knockback(dog.position.direction_to(enemy.global_position) * 120.0)
+			if enemy.global_position.distance_to(dog.position) <= 92.0 + gear_bark_range:
+				enemy.apply_knockback(dog.position.direction_to(enemy.global_position) * (120.0 + gear_bark_force))
 				hit = true
 		if hit:
 			_ring = 0.28
@@ -249,9 +255,20 @@ func _follow(target: Node2D, delta: float) -> void:
 	elif victim and dog.position.distance_to(victim.global_position) <= 34.0:
 		var baby := GameManager.baby as CharacterBase
 		if is_instance_valid(baby):
-			victim.take_damage(baby.stats.attack_damage)
+			victim.take_damage(baby.stats.attack_damage * (1.0 + gear_bite))
 			_ring = 0.18
 			_action_timer = 1.25
+
+
+func equip_gear(item: Dictionary) -> void:
+	gear.append(item)
+	var amount: float = item.amount
+	match item.stat:
+		"speed": gear_speed += amount
+		"bite": gear_bite += amount
+		"bark_range": gear_bark_range += amount
+		"bark_force": gear_bark_force += amount
+		"fetch": gear_fetch_reduction += amount
 
 
 func _nearest(point: Vector2, radius: float) -> Enemy:

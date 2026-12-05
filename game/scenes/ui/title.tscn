@@ -9,6 +9,8 @@
 
 [ext_resource type="Texture2D" path="res://assets/art/first/storybook_ui_1.png" id="13_shield"]
 
+[ext_resource type="Script" path="res://scenes/ui/reset_records.gd" id="20_reset"]
+
 [node name="Title" type="Control"]
 theme = ExtResource("9_theme")
 layout_mode = 3
@@ -111,3 +113,17 @@ text = "화면 설정"
 visible = false
 theme = ExtResource("9_theme")
 script = ExtResource("10_display")
+
+[node name="ResetRecords" type="Button" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -172.0
+offset_top = -62.0
+offset_right = -18.0
+offset_bottom = -17.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("20_reset")

@@ -121,7 +121,8 @@ func _draw() -> void:
 				_draw_baby()
 		Kind.ENEMY:
 			_draw_shadow(actor.data.radius * 0.85)
-			if not _draw_sprite(actor.data.resource_path.get_file().get_basename(), actor.data.radius * 2.6):
+			var artwork: String = actor.data.get_meta("art_key", actor.data.resource_path.get_file().get_basename())
+			if not _draw_sprite(artwork, actor.data.radius * 2.6):
 				_draw_enemy(actor.data.shape, actor.data.radius, silhouette.color)
 		Kind.GEM:
 			if not _draw_sprite("effects_2", 17.0):

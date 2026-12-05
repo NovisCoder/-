@@ -32,6 +32,9 @@ func _ready() -> void:
 	rescue.name = "FrodoRescue"
 	rescue.intro_enabled = frodo_intro_enabled
 	add_child(rescue)
+	var encounters := preload("res://scenes/systems/family_bosses.gd").new()
+	encounters.name = "FamilyBosses"
+	add_child(encounters)
 	var pause_menu := preload("res://scenes/ui/pause_menu.gd").new()
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)

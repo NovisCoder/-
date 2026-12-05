@@ -86,6 +86,13 @@ func ranked_runs(metric: String = "score") -> Array[Dictionary]:
 	return ordered
 
 
+func reset_records() -> void:
+	var gold := total_gold
+	_reset_values()
+	total_gold = gold
+	save_data()
+
+
 ## 모든 기록 지우기 (테스트용)
 func reset_all() -> void:
 	_reset_values()

@@ -10,6 +10,8 @@
 [ext_resource type="Texture2D" path="res://assets/art/first/watercolor_status_wash.png" id="12_wash"]
 [ext_resource type="Texture2D" path="res://assets/art/first/storybook_ui_1.png" id="13_shield"]
 
+[ext_resource type="Script" path="res://scenes/ui/reset_records.gd" id="20_reset"]
+
 [sub_resource type="StyleBoxFlat" id="PagePaper"]
 content_margin_left = 28.0
 content_margin_right = 28.0
@@ -328,3 +330,17 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 52)
 theme_override_font_sizes/font_size = 21
 text = "타이틀로"
+
+[node name="ResetRecords" type="Button" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -172.0
+offset_top = -62.0
+offset_right = -18.0
+offset_bottom = -17.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("20_reset")

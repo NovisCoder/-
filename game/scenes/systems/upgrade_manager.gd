@@ -104,6 +104,9 @@ func _baby_due(lv: int) -> bool:
 
 ## 대기 중인 성장 선택을 하나 엽니다.
 func _open_next() -> void:
+	var encounters := get_parent().get_node_or_null("FamilyBosses")
+	if encounters and encounters.is_showing_reward():
+		return
 	var pause_menu := get_parent().get_node_or_null("PauseMenu")
 	if pause_menu and pause_menu.is_pausing_game():
 		return

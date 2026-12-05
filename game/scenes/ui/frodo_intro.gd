@@ -25,7 +25,7 @@ var _bark := AudioStreamPlayer.new()
 var _coo := AudioStreamPlayer.new()
 
 
-func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dictionary = {}) -> void:
+func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dictionary = {}, custom_beats: Array[Dictionary] = []) -> void:
 	_chapter = chapter
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
@@ -43,6 +43,8 @@ func begin(bark_clip: AudioStream, gameplay: Node, chapter := "intro", gift: Dic
 		{"speaker": parent_word, "text": "강아지가 도움이 필요한가 봐. 아가야, 같이 가서 구해 줄까?", "voice": 1},
 		{"speaker": "아기", "text": "아우! 아아!  [color=#9b5449]아기가 활짝 웃으며 짖는 소리가 들린 쪽을 가리켜요.[/color]", "voice": 2},
 	]
+	if not custom_beats.is_empty():
+		_beats = custom_beats
 	match _chapter:
 		"found":
 			_beats = [

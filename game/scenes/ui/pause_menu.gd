@@ -168,8 +168,10 @@ func _show_skills() -> void:
 		skills = [
 			{"title": "J · 짖어! 프로도", "detail": "가까운 적을 짧게 밀어내요. " + ("켜짐" if dog.skill == FRODO.Skill.BARK else "꺼짐"), "branch": 3, "tier": 0},
 			{"title": "K · 물어! 프로도", "detail": "적 하나를 아기 공격력으로 물어요. " + ("켜짐" if dog.skill == FRODO.Skill.BITE else "꺼짐"), "branch": 1, "tier": 0},
-			{"title": "L · 가져와! 프로도", "detail": "선물을 찾아와요. 재사용 20초. " + ("대기 %d초" % ceili(dog.fetch_remaining) if dog.fetch_remaining > 0.0 else "사용 가능"), "branch": 0, "tier": 0},
+			{"title": "L · 가져와! 프로도", "detail": "선물을 찾아와요. 재사용 %.0f초. " % maxf(8.0, dog.FETCH_COOLDOWN - dog.gear_fetch_reduction) + ("대기 %d초" % ceili(dog.fetch_remaining) if dog.fetch_remaining > 0.0 else "사용 가능"), "branch": 0, "tier": 0},
 		]
+	for item in dog.gear:
+		skills.append({"title": item.title, "detail": item.detail, "branch": 3, "tier": 0})
 	_skill_column(columns, "강아지", ART.art_texture("watercolor_paw"), skills, "프로도가 합류하면 스킬이 표시돼요.")
 	_action(_page, "돌아가기", _show_menu).grab_focus()
 
