@@ -80,6 +80,15 @@ func run() -> void:
 	check(opening._duration >= voice_length + 0.9, "오프닝 장면 길이(%.1f초)가 나레이션(%.1f초)보다 김" % [opening._duration, voice_length])
 	check(audio.is_voice_playing() or DisplayServer.get_name() == "headless", "오프닝 나레이션 재생")
 	check(audio.music_key == "opening", "오프닝 배경음악")
+	opening._on_focus_changed(false)
+	check(audio._voice.stream_paused, "다른 창으로 이동하면 나레이션 정지")
+	opening._on_focus_changed(true)
+	check(not audio._voice.stream_paused, "다시 돌아오면 나레이션 재개")
+	opening._toggle_reading_pause()
+	opening._next_shot()
+	opening._on_focus_changed(true)
+	check(audio._voice.stream_paused, "일시정지 중 장면을 넘겨도 나레이션 정지 유지")
+	opening._toggle_reading_pause()
 	opening._show_prompt()
 	opening._finish()
 	check(audio.music_key == "play" and not audio.is_voice_playing(), "오프닝이 끝나면 나레이션을 멈추고 플레이 음악")
@@ -115,6 +124,16 @@ func run() -> void:
 	check(current_scene.get_node("DisplaySettings").find_child("VolumeMusic", true, false) != null, "설정 창에 소리 크기 조절")
 	audio.music("boss")
 	check(audio.music_key == "boss", "보스 음악으로 전환")
+	change_scene_to_file("res://scenes/main/main.tscn")
+	await scene_changed
+	for actor in [game.parent, game.baby]:
+		var id := "b_shot" if actor == game.baby else "p_shot"
+		actor.shot_level = 5
+		var before: int = audio._sfx_next
+		actor._fire_at(game.baby if actor == game.parent else game.parent)
+		check(audio._sfx_next == (before + 1) % audio._sfx_pool.size()
+			and audio._sfx_pool[before].stream.resource_path.ends_with(audio.weapon_sound(id, 5) + ".mp3"),
+			"%s 다중 발사 시 강화 효과음 한 번" % id)
 
 	holder.queue_free()
 	scene_host.queue_free()

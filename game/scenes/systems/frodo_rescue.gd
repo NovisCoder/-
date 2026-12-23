@@ -146,6 +146,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _begin_fight() -> void:
+	Audio.music("boss")
+	Audio.play("boss_appear")
 	boss.add_to_group("active_rescue_boss")
 	_spawner.set_boss_encounter(true)
 	_add_boss_nameplate()
@@ -175,6 +177,8 @@ func _add_boss_nameplate() -> void:
 
 
 func _rescue(_enemy: Enemy) -> void:
+	Audio.play("boss_defeat")
+	Audio.music("play" if GameManager.is_parent_active() else "baby_alone")
 	_spawner.set_boss_encounter(false)
 	stage = Stage.REUNION
 	_alert_left = 0.0

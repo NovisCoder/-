@@ -13,6 +13,14 @@ var phase := "A_start"
 var t0 := 0
 var transition_seconds := -1.0
 var saw := {}
+var warmup_frames := 0
+
+func _process(_delta: float) -> bool:
+	# 첫 로딩 직후 여러 물리 틱이 한 화면 프레임에 몰릴 수 있습니다.
+	# 연출 타이머를 시작하기 전에 실제 화면 갱신을 기다립니다.
+	if phase == "A_start" and main.is_node_ready():
+		warmup_frames += 1
+	return false
 
 func _initialize() -> void:
 	SaveGuard.isolate(self, "step15")
@@ -48,7 +56,7 @@ func _physics_process(_delta: float) -> bool:
 		main.get_node("GriefPopup").enabled = false  # 슬픔 알림은 test_step14
 	match phase:
 		"A_start":
-			if frame < 5: return false
+			if frame < 5 or warmup_frames < 3: return false
 			main.get_node("EnemySpawner").enabled = false
 			check("시작: 속도 1, 테두리 0, 확대 1", Engine.time_scale == 1.0 and vig() == 0.0 and cam().zoom == Vector2.ONE)
 			phase = "A_slow"

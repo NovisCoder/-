@@ -46,6 +46,8 @@ func begin(arena: Node, before_lobby := false, prompt_only := false) -> void:
 	arena.process_mode = Node.PROCESS_MODE_DISABLED
 	get_tree().paused = true
 	_open = true
+	get_window().focus_exited.connect(_on_focus_changed.bind(false))
+	get_window().focus_entered.connect(_on_focus_changed.bind(true))
 	_build()
 	if prompt_only:
 		_show_prompt()
@@ -171,6 +173,7 @@ func _show_shot() -> void:
 	_caption.text = shot[2]
 	# 나레이션이 장면보다 길면 장면을 목소리 길이에 맞춰 늘림
 	_duration = maxf(float(shot[1]), Audio.voice(VOICES.opening_path(_index)) + 1.0)
+	_sync_voice_pause()
 
 
 func _process(delta: float) -> void:
@@ -208,7 +211,16 @@ func _input(event: InputEvent) -> void:
 func _toggle_reading_pause() -> void:
 	_reading_paused = not _reading_paused
 	_pause_button.text = "계속 보기" if _reading_paused else "일시정지"
-	Audio.pause_voice(_reading_paused)
+	_sync_voice_pause()
+
+
+func _sync_voice_pause() -> void:
+	_on_focus_changed(DisplayServer.get_name() == "headless" or get_window().has_focus())
+
+
+func _on_focus_changed(focused: bool) -> void:
+	if _open and not _ready_to_play:
+		Audio.pause_voice(_reading_paused or not focused)
 
 
 func _next_shot() -> void:

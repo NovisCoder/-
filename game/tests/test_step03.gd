@@ -25,6 +25,7 @@ func key(code: Key) -> void:
 		e.keycode = code
 		e.pressed = pressed
 		Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 func check(name: String, ok: bool) -> void:
 	print(("PASS " if ok else "FAIL ") + name)

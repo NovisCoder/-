@@ -177,6 +177,8 @@ func _fire_at(enemy: Node2D) -> void:
 	if container == null:
 		push_error("투사체를 넣을 곳(projectile_container 그룹)이 없습니다.")
 		return
+	# 다중 발사도 한 번의 공격이므로 투사체 반복문 밖에서 재생합니다.
+	Audio.weapon("b_shot" if self == GameManager.baby else "p_shot", shot_level)
 	var aim := global_position.direction_to(enemy.global_position)
 	var count := maxi(stats.projectile_count, 1) + (1 if shot_level >= 3 else 0) + (1 if shot_level >= 5 else 0)
 	var damage_factor: float = [1.0, 1.15, 1.15, 1.3, 1.3][clampi(shot_level, 1, 5) - 1]
