@@ -37,6 +37,8 @@ func _verify() -> void:
 		"Window presets exclude unsupported sizes")
 	var dialog: DisplaySettings = title_screen.get_node("DisplaySettings")
 	dialog._open()
+	await process_frame
+	_check(dialog.size.y <= 660, "Settings and Apply fit within 720p with room for the title bar")
 	_check(dialog.visible and not dialog.resolution.disabled, "Window mode offers a resolution choice")
 	dialog.resolution.select(2)
 	dialog.confirmed.emit()

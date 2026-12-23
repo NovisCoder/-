@@ -27,6 +27,8 @@ func _ready() -> void:
 	mode_choice.add_item("전체 화면")
 	_add_field(fields, "표시 모드", mode_choice)
 	_add_field(fields, "창 해상도", resolution)
+	# 첫 배치 전에도 안내문이 한 글자씩 줄바꿈되어 창이 커지지 않게 한다.
+	note.custom_minimum_size.x = 320
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_add_volume_sliders(fields)
 	fields.add_child(note)
@@ -79,7 +81,7 @@ func _open() -> void:
 		resolution.set_item_metadata(resolution.item_count - 1, size)
 	resolution.select(maxi(0, sizes.find(window_size)))
 	_update_controls(mode_choice.selected)
-	popup_centered()
+	popup_centered(Vector2i(400, 440))
 
 
 func _update_controls(index: int) -> void:
