@@ -9,6 +9,9 @@ config_version=5
 config/name="아기를 지켜라"
 config/description="Protect the Baby - 부모가 아기를 지키는 탑다운 생존 게임 데모"
 run/main_scene="res://scenes/ui/title.tscn"
+config/version="0.2.1"
+config/icon="res://assets/icon/icon.png"
+config/windows_native_icon="res://assets/icon/icon.ico"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
