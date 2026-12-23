@@ -20,5 +20,6 @@ func _fire() -> bool:
 		bubble.damage = damage()
 		bubble.blast_radius = power()
 		bubble.color = data.color
+		bubble.rank = level
 		container.add_child(bubble)
 	return true

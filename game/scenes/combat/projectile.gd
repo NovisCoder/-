@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 	lifetime -= delta
 	if _trail:
 		_trail.add_point(global_position)
-		while _trail.get_point_count() > 10:
+		while _trail.get_point_count() > (15 if fancy >= 3 else 10):
 			_trail.remove_point(0)
 	if _spark:
 		_spark.rotation += 12.0 * delta
@@ -112,26 +112,36 @@ func _build_look() -> void:
 
 	if fancy >= 1:
 		# 빛남: 같은 색의 큰 반투명 원을 "더하기" 방식으로 겹쳐 그림
-		add_child(make_glow(color, 12.0))
-		visual.material = _additive()
+		var halo := make_glow(color, 10.0)
+		halo.modulate.a = 0.24
+		add_child(halo)
+		var rim := Polygon2D.new()
+		rim.polygon = visual.polygon
+		rim.scale = Vector2(1.18, 1.42)
+		rim.color = color.darkened(0.52)
+		add_child(rim)
+		move_child(rim, visual.get_index())
 	if fancy >= 2:
 		# 꼬리: 지나온 자리를 선으로 이어 그림 (투사체를 따라가지 않도록 top_level)
 		_trail = Line2D.new()
 		_trail.top_level = true
-		_trail.width = 7.0 * size
-		_trail.default_color = Color(color.r * 0.8, color.g * 0.8, color.b * 0.8, 1.0)
+		_trail.width = (10.0 if fancy >= 3 else 7.0) * size
+		var gradient := Gradient.new()
+		gradient.colors = PackedColorArray([Color(color, 0), Color(color, 0.75), Color("#fff6d7")])
+		gradient.offsets = PackedFloat32Array([0, 0.72, 1])
+		_trail.gradient = gradient
 		var curve := Curve.new()
 		curve.add_point(Vector2(0, 0))
 		curve.add_point(Vector2(1, 1))
 		_trail.width_curve = curve
-		_trail.material = _additive()
+		# 밝은 수채화 배경에서도 꼬리의 고유색을 유지한다.
 		_trail.z_index = -1
 		add_child(_trail)
 	if fancy >= 3:
 		# 반짝이는 별 심
 		_spark = Polygon2D.new()
-		_spark.polygon = _star(7.0, 3.0, 4)
-		_spark.color = Color(1, 1, 1, 0.9)
+		_spark.polygon = _star(12.0, 3.0, 4)
+		_spark.color = Color(1, 1, 1, 0.55)
 		_spark.material = _additive()
 		add_child(_spark)
 

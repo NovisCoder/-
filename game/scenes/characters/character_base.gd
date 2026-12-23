@@ -180,8 +180,8 @@ func _fire_at(enemy: Node2D) -> void:
 	# 다중 발사도 한 번의 공격이므로 투사체 반복문 밖에서 재생합니다.
 	Audio.weapon("b_shot" if self == GameManager.baby else "p_shot", shot_level)
 	var aim := global_position.direction_to(enemy.global_position)
-	var count := maxi(stats.projectile_count, 1) + (1 if shot_level >= 3 else 0) + (1 if shot_level >= 5 else 0)
-	var damage_factor: float = [1.0, 1.15, 1.15, 1.3, 1.3][clampi(shot_level, 1, 5) - 1]
+	var count := shot_count_at(shot_level)
+	var damage_factor := shot_factor_at(shot_level)
 	var fancy := clampi(shot_level - 1, 0, 3)
 	var spread := deg_to_rad(12.0)  # 투사체 사이 각도
 	for i in count:
@@ -206,6 +206,14 @@ func _fire_at(enemy: Node2D) -> void:
 var specials: Array[String] = []
 ## 기본 공격 레벨 (1~5)
 var shot_level: int = 1
+
+
+func shot_count_at(rank: int) -> int:
+	return maxi(stats.projectile_count, 1) + int(rank >= 3) + int(rank >= 5)
+
+
+func shot_factor_at(rank: int) -> float:
+	return [1.0, 1.15, 1.15, 1.3, 1.3][clampi(rank, 1, 5) - 1]
 ## 가진 무기들이 붙는 노드
 var _weapons: Node2D
 

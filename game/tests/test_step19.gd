@@ -40,9 +40,13 @@ func _verify() -> void:
 		_check(parent.stats.attack_damage == baseline and baby.stats.max_hp == baby_hp,
 			"Unselected cards do not change stats at Lv %d" % expected)
 		var parent_cards = popup.get_node("%ParentCards").get_children()
+		_check(parent_cards[1].find_child("AttackBadge", true, false) != null,
+			"Parent attack is marked at Lv %d" % expected)
 		(parent_cards[0] as Button).button_pressed = true
 		if baby_choices:
 			var baby_cards = popup.get_node("%BabyCards").get_children()
+			_check(baby_cards[0].find_child("AttackBadge", true, false) != null,
+				"Baby attack is marked at Lv %d" % expected)
 			(baby_cards[1 if expected == 2 else 2] as Button).button_pressed = true
 		popup.get_node("%ConfirmButton").pressed.emit()
 		if expected == 2:
@@ -58,6 +62,17 @@ func _verify() -> void:
 	parent._fire_at(target)
 	var second = projectiles.get_child(projectiles.get_child_count() - 1)
 	_check(second.fancy == 1 and second.damage > baseline, "A basic weapon upgrade changes the shot and effect")
+	var upgrades = scene.get_node("UpgradeManager")
+	var next: UpgradeData = upgrades.make_weapon_card(upgrades.weapons["p_shot"], parent)
+	_check(next.description.contains("1발 → 2발"), "Card previews the actual extra projectile")
+	var options: Array[UpgradeData] = [next]
+	var no_baby: Array[UpgradeData] = []
+	popup.open(7, options, no_baby)
+	popup.parent_cards_box.get_child(0).button_pressed = true
+	popup.confirm_button.pressed.emit()
+	var previous := projectiles.get_child_count()
+	parent._fire_at(target)
+	_check(projectiles.get_child_count() == previous + 2, "Confirming the attack fires two shots")
 	target.free()
 	print("RESULT fails=", failures)
 	quit(1 if failures else 0)

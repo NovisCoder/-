@@ -190,6 +190,25 @@ func make_weapon_card(w: WeaponData, character: CharacterBase, owner: int = -1) 
 	var card := UpgradeData.new()
 	card.title = w.title
 	card.description = w.descriptions[next_level - 1]
+	if w.weapon_script != null and next_level > 1:
+		var old_count: int = w.at(w.count, next_level - 1)
+		var new_count: int = w.at(w.count, next_level)
+		if old_count != new_count:
+			var pattern: String = {"p_fan": "부채꼴", "p_beam": "앞뒤 발사", "p_orbit": "회전 별",
+				"b_bounce": "통통 공", "b_bubble": "방울"}.get(w.id, "발사")
+			var unit := "발" if w.id in ["p_fan", "p_beam"] else "개"
+			card.description = "%s %d%s → %d%s\n피해 ×%s" % [pattern, old_count, unit,
+				new_count, unit, String.num(w.at(w.damage_factor, next_level), 2)]
+	if w.weapon_script == null and next_level > 1:
+		var before := character.shot_count_at(next_level - 1)
+		var after := character.shot_count_at(next_level)
+		if before != after:
+			card.description = "동시 발사 %d발 → %d발\n%s" % [before, after,
+				"적 1명 추가 관통" if next_level >= 5 else "부채꼴로 발사"]
+		else:
+			card.description = "기본탄 피해\n%d%% → %d%%" % [
+				roundi(character.shot_factor_at(next_level - 1) * 100),
+				roundi(character.shot_factor_at(next_level) * 100)]
 	card.owner = w.owner if owner < 0 else owner
 	card.branch = UpgradeData.Branch.ATTACK
 	card.tier = next_level
@@ -256,6 +275,26 @@ func apply(data: UpgradeData) -> void:
 			print("  특별 능력 '%s' 얻음 (동작은 special_abilities.gd)" % data.special_id)
 		UpgradeData.Effect.WEAPON:
 			character.add_weapon(weapons[data.special_id])
+			_show_weapon_gain(character, data)
+
+
+func _show_weapon_gain(character: CharacterBase, card: UpgradeData) -> void:
+	var label := Label.new()
+	label.text = "%s  Lv.%d" % [card.title, card.tier]
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", preload("res://assets/fonts/NanumGothic-Bold.ttf"))
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", Color("#ffe59c"))
+	label.add_theme_color_override("font_outline_color", Color("#522839"))
+	label.add_theme_constant_override("outline_size", 6)
+	label.z_index = 15
+	character.add_child(label)
+	label.position = Vector2(-label.get_combined_minimum_size().x / 2, -80 if card.owner == UpgradeData.Owner.PARENT else 28)
+	var tween := label.create_tween().set_parallel()
+	var rise := -24 if card.owner == UpgradeData.Owner.PARENT else 16
+	tween.tween_property(label, "position:y", label.position.y + rise, 1.3).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(label, "modulate:a", 0.0, 0.45).set_delay(0.85)
+	tween.chain().tween_callback(label.queue_free)
 
 
 func learned_skills(owner: UpgradeData.Owner, character: CharacterBase) -> Array[Dictionary]:

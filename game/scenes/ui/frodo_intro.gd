@@ -18,8 +18,6 @@ var _next: Button
 var _parent_picture: TextureRect
 var _baby_picture: TextureRect
 var _guest: TextureRect
-var _pointing := Line2D.new()
-var _pointing_outline := Line2D.new()
 var _chapter := "intro"
 var _backdrop_path := BACKDROP
 var _bark := AudioStreamPlayer.new()
@@ -164,14 +162,6 @@ func _build() -> void:
 	_parent_picture = _portrait(canvas, Assets.appearance_key(parent_role, GameManager.parent_variant), 0.07, 0.48)
 	_baby_picture = _portrait(canvas, Assets.appearance_key(baby_role, GameManager.baby_variant), 0.54, 0.93)
 
-	for line in [_pointing_outline, _pointing]:
-		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		line.end_cap_mode = Line2D.LINE_CAP_ROUND
-		line.joint_mode = Line2D.LINE_JOINT_ROUND
-		line.antialiased = true
-		_baby_picture.add_child(line)
-		line.hide()
-	_baby_picture.resized.connect(_position_pointing)
 	_guest = _portrait(canvas, "", 0.43, 0.90)
 	_guest.hide()
 	var panel := PanelContainer.new()
@@ -234,11 +224,6 @@ func _show_beat() -> void:
 	var art_key: String = beat.get("art", "")
 	_guest.visible = not art_key.is_empty()
 	_baby_picture.visible = art_key.is_empty()
-	var pointing := _chapter == "found" and _index == 0
-	_pointing.visible = pointing
-	_pointing_outline.visible = pointing
-	if pointing:
-		_position_pointing()
 	if _guest.visible:
 		var art := preload("res://assets/art/game_art.gd")
 		_guest.texture = art.art_texture(art_key)
@@ -256,24 +241,6 @@ func _show_beat() -> void:
 		if beat.get("sound", false) and _bark.stream:
 			_bark.play()
 	_next.text = ({"intro": "찾으러 가기", "found": "구출하기", "boss_warning": "표시 따라가기", "boss_encounter": "전투 시작", "reunion": "프로도와 함께", "skills": "게임 계속"}.get(_chapter, "계속") if _index == _beats.size() - 1 else "다음") + "   ·   Enter / Space"
-
-
-func _position_pointing() -> void:
-	var extent := minf(_baby_picture.size.x, _baby_picture.size.y)
-	var center := _baby_picture.size * 0.5
-	var shoulder := center + Vector2(-0.12, 0.14) * extent
-	var elbow := shoulder + Vector2(-0.085, 0.025) * extent
-	var hand := elbow + Vector2(-0.12, -0.05) * extent
-	var finger := hand + Vector2(-0.057, -0.008) * extent
-	var points := PackedVector2Array([shoulder, elbow, hand, finger])
-	var shades := [Color("#f3bc94"), Color("#955d47"), Color("#f4c5a5"), Color("#c98e64")]
-	var tone: Color = shades[clampi(GameManager.baby_variant, 0, 3)]
-	_pointing_outline.width = extent * 0.049
-	_pointing_outline.default_color = tone.darkened(0.34)
-	_pointing_outline.points = points
-	_pointing.width = extent * 0.037
-	_pointing.default_color = tone
-	_pointing.points = points
 
 
 func _process(_delta: float) -> void:

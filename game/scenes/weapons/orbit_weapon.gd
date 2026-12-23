@@ -33,9 +33,12 @@ func on_level_changed() -> void:
 		shape.shape = circle
 		star.add_child(shape)
 		var look := Polygon2D.new()
-		look.polygon = Projectile._star(12.0, 5.0, 5)
+		look.polygon = Projectile._star(12.0 + level, 5.0 + level * 0.5, 5)
 		look.color = data.color
-		look.material = Projectile._additive()
+		var rim := Polygon2D.new()
+		rim.polygon = Projectile._star(14.0 + level, 7.0 + level * 0.5, 5)
+		rim.color = Color("#a45d2e")
+		star.add_child(rim)
 		star.add_child(look)
 		star.add_child(Projectile.make_glow(data.color, 12.0))
 		add_child(star)

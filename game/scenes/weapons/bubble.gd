@@ -2,6 +2,7 @@ extends Node2D
 ## 비눗방울 하나. 천천히 떠가다가 적에게 닿거나 2.5초가 지나면 터집니다.
 
 var velocity: Vector2 = Vector2.ZERO
+var rank := 1
 var damage: float = 15.0
 var blast_radius: float = 60.0
 var color: Color = Color(0.6, 0.9, 1.0)
@@ -29,7 +30,7 @@ func _touching_enemy() -> bool:
 
 func _pop() -> void:
 	GameManager.damage_enemies_around(global_position, blast_radius, damage)
-	RingEffect.spawn(get_tree(), global_position, blast_radius, color)
+	RingEffect.spawn(get_tree(), global_position, blast_radius, color, rank)
 	queue_free()
 
 

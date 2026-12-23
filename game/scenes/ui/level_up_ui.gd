@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## 성장 선택 창입니다. 열리면 게임이 일시정지되고, 카드를 고른 뒤 "결정"을 누르면 다시 진행됩니다.
-## 부모 카드(3장)와 아기 카드(2장)는 각각 하나씩 골라야 합니다. (해당하는 쪽만 보임)
+## 부모 카드(4장)와 아기 카드(3장)는 각각 하나씩 골라야 합니다. (해당하는 쪽만 보임)
 ## 부모가 쓰러질 때는 같은 창을 "유산" 모드로 열어, 아기가 물려받을 것을 하나 고르게 합니다.
 ## 이 노드는 일시정지 중에도 움직이도록 처리 모드가 "항상(Always)"으로 되어 있습니다.
 
@@ -22,6 +22,11 @@ const BRANCH_ART := {
 }
 
 const BOLD_FONT := preload("res://assets/fonts/NanumGothic-Bold.ttf")
+const ATTACK_NAMES := {
+	"p_shot": "기본탄", "b_shot": "기본탄", "p_fan": "다중 발사",
+	"p_beam": "관통 광선", "p_orbit": "회전 별", "b_bounce": "연쇄 탄환",
+	"b_bubble": "폭발 방울", "b_cry": "범위 공격",
+}
 
 @onready var title_label: Label = %TitleLabel
 @onready var parent_section: Control = %ParentSection
@@ -192,14 +197,28 @@ func _fill_cards(box: Container, cards: Array[UpgradeData]) -> ButtonGroup:
 		if data.has_meta("head"):  # 유산 카드는 머리글을 따로 가짐
 			head = data.get_meta("head")
 			head_color = Color("#754737")
-		var artwork := TextureRect.new()
-		artwork.texture = preload("res://assets/art/game_art.gd").art_texture(BRANCH_ART[data.branch])
-		artwork.custom_minimum_size = Vector2(30, 30)
-		artwork.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content.add_child(artwork)
+		if data.effect == UpgradeData.Effect.WEAPON and not data.has_meta("head"):
+			var badge := PanelContainer.new()
+			badge.name = "AttackBadge"
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.custom_minimum_size.y = 30
+			var ribbon := StyleBoxFlat.new()
+			ribbon.bg_color = Color("#9c422e") if data.tier == 1 else Color("#245668")
+			ribbon.set_corner_radius_all(9)
+			badge.add_theme_stylebox_override("panel", ribbon)
+			var action := "새 공격" if data.tier == 1 else "공격 강화"
+			badge.add_child(_card_label("%s · %s" % [action, ATTACK_NAMES.get(data.special_id, "무기")], 16, Color("#fff7db"), true))
+			content.add_child(badge)
+			head = "새 무기 장착" if data.tier == 1 else "Lv.%d → Lv.%d" % [data.tier - 1, data.tier]
+		else:
+			var artwork := TextureRect.new()
+			artwork.texture = preload("res://assets/art/game_art.gd").art_texture(BRANCH_ART[data.branch])
+			artwork.custom_minimum_size = Vector2(30, 30)
+			artwork.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			content.add_child(artwork)
 		content.add_child(_card_label(head, 15, head_color, false))
 		content.add_child(_card_label(data.title, 21, Color("#462c33"), true))
 		content.add_child(_card_label(data.description, 15, Color("#523b40"), false))
